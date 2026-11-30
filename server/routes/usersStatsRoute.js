@@ -220,7 +220,7 @@ router.get('/api/salary/get', async (req, res) => {
                 resultObject[userEmail].countHolds += item.countHolds
                 resultObject[userEmail].sumHold += item.sumHold
                 resultObject[userEmail].salary += Math.round(item.salary)
-                resultObject[userEmail].clear += item.financeClear || 0
+                resultObject[userEmail].clear += item.clear || 0
                 resultObject[userEmail].financeClear += item.financeClear || 0
                 resultObject[userEmail].ropSalary += item.ropSalary || 0
                 resultObject[userEmail].baseMinuse += item.baseMinuse || 0
@@ -238,7 +238,7 @@ router.get('/api/salary/get', async (req, res) => {
                     sumHold: item.sumHold,
                     salary: Math.round(item.salary),
                     // scriptBonus: bonusByDate,
-                    clear: item.financeClear || 0,
+                    clear: item.clear || 0,
                     financeClear: item.financeClear || 0,
                     ropSalary: item.ropSalary || 0,
                     baseMinuse: item.baseMinuse || 0,

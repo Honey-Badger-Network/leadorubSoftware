@@ -131,7 +131,7 @@ function setUsersStatsCrone() {
     const cronMinute = '*/15 * * * *'
     const cronExpression = '*/5 * * * *'
 
-    setUsersStatsToDB(new Date('2026-11-19'), new Date('2026-11-19'))
+    setUsersStatsToDB(new Date(), new Date())
     // setUsersStatsByManyDays()
   
     crone.schedule(cronHour, () => {
