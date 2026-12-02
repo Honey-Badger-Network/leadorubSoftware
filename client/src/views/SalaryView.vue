@@ -107,11 +107,11 @@
                 <el-text tag="b" :type="row.financeClear >= 0 ? 'success' : 'danger'">{{ new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(row.financeClear || 0) }}</el-text>
             </template>
         </el-table-column>
-        <el-table-column v-if="userRole === 'admin'" label="Старая чистая" :width="120">
+        <!-- <el-table-column v-if="userRole === 'admin'" label="Старая чистая" :width="120">
             <template #default="{ row }">
                 <el-text tag="b" :type="row.clear >= 0 ? 'success' : 'danger'">{{ new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(row.clear || 0) }}</el-text>
             </template>
-        </el-table-column>
+        </el-table-column> -->
         <el-table-column v-if="userRole === 'admin'" label="Правила расчёта" :width="140" align="center">
             <template #default="{ row }">
                 <el-tooltip v-if="row.email !== 'total@total.com'" content="Как рассчитывается новая чистая" placement="top">
