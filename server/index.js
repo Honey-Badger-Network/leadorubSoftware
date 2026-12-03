@@ -27,6 +27,10 @@ const { setCallsProjectsCron } = require('./crones/setCallsProjects.js')
 const callsProjectsRoute = require('./routes/callsProjectsRoute.js')
 const callsProjectsConfigRoute = require('./routes/callsProjectsConfigRoute.js')
 
+const { getEmployes } = require('./services/speedCallsService.js')
+
+getEmployes()
+
 setBonusesDataCron()
 setTransfersCrone()
 setUsersStatsCrone()
