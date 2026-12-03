@@ -42,6 +42,8 @@ async function getEmployes() {
     try {
         const accessToken = await getSpeedCallsToken()
 
+        console.log(accessToken, 'accessToken')
+
         const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/employees`, {
             params: {
                 page: 1,
@@ -52,6 +54,9 @@ async function getEmployes() {
             },
             timeout: 30000
         })
+
+        console.log(response.data, 'speedcalls employes')
+
         return response.data
     } catch (e) {
         console.log('ошибк получения юзеров с speedcalls', e.message)

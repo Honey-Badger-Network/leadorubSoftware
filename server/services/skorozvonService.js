@@ -594,6 +594,7 @@ async function getLeadTimeline(transfer, onlyTransfers = false) {
                 transferId: transferId,
                 seconds: seconds,
                 isSuccessTransfer: isAttemptTransfer === 't' && seconds !== '0' ? true : false,
+                direction: lead.direction,
                 time: lead.time,
                 date: lead.date,
                 user: currentUser,
