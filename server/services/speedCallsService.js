@@ -14,18 +14,23 @@ async function getSpeedCallsToken() {
         throw new Error('Не заданы speedCallsClientId и speedCallsClientSecret')
     }
 
-    const body = {
-        client_id: speedCallsClientId,
-        client_secret: speedCallsClientSecret,
-        grant_type: 'client_credentials'
-    }
+    const body = new URLSearchParams({
+        grant_type: 'client_credentials',
+        scope: 'employees:read'
+    })
 
     try {
-        const response = await axios.post(`${speedCallsBaseUrl}/oauth/token`, body, {
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        const response = await axios.post(`${speedCallsBaseUrl}/oauth/token`, body.toString(), {
+            auth: {
+                username: speedCallsClientId,
+                password: speedCallsClientSecret
+            },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            timeout: 30000
         })
 
-        const accessToken = response
+        const accessToken = response.data?.access_token
+        if (!accessToken) throw new Error('SpeedCalls не вернул access_token')
         return accessToken
     } catch (error) {
         const details = error.response?.data ? `: ${JSON.stringify(error.response.data)}` : ''
@@ -36,8 +41,6 @@ async function getSpeedCallsToken() {
 async function getEmployes() {
     try {
         const accessToken = await getSpeedCallsToken()
-
-        console.log(accessToken, 'accessToken accessToken accessToken')
 
         const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/employees`, {
             params: {
