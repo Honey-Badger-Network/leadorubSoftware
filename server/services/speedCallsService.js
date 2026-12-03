@@ -1,50 +1,58 @@
-const dayjs = require('dayjs')
 const axios = require('axios')
-const mongoose = require('mongoose')
-const crone = require('node-cron')
 const dotenv = require('dotenv')
 
 dotenv.config()
 
-const { speedCallsClientId, speedCallsClientSecret } = process.env
+const {
+    speedCallsClientId,
+    speedCallsClientSecret,
+    speedCallsBaseUrl = 'http://141.133.184.164:3000'
+} = process.env
 
 async function getSpeedCallsToken() {
+    if (!speedCallsClientId || !speedCallsClientSecret) {
+        throw new Error('Не заданы speedCallsClientId и speedCallsClientSecret')
+    }
+
+    const body = new URLSearchParams({
+        client_id: speedCallsClientId,
+        client_secret: speedCallsClientSecret,
+        grant_type: 'client_credentials'
+    })
+
     try {
-        const response = await axios.post('http://141.133.184.164:3000/oauth/token', {
-            client_id: speedCallsClientId,
-            client_secret: speedCallsClientSecret,
-            grant_type: 'client_credentials'
+        const response = await axios.post(`${speedCallsBaseUrl}/oauth/token`, body.toString(), {
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            timeout: 30000
         })
-        console.log(response)
-        return response
-    } catch (e) {
-        console.log('ошибка получения токена speedCalls', e.message)
+
+        const accessToken = response.data?.access_token
+        if (!accessToken) throw new Error('SpeedCalls не вернул access_token')
+        return accessToken
+    } catch (error) {
+        const details = error.response?.data ? `: ${JSON.stringify(error.response.data)}` : ''
+        throw new Error(`Ошибка получения токена SpeedCalls (${error.response?.status || 'network'}): ${error.message}${details}`)
     }
 }
 
 async function getEmployes() {
     try {
-
-        const token = await getSpeedCallsToken()
-
-        console.log(token)
-
-        const response = await axios.get('http://141.133.184.164:3000/employees', {
+        const accessToken = await getSpeedCallsToken()
+        const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/employees`, {
             params: {
                 page: 1,
                 limit: 100
             },
             headers: {
-                Authorization: `Bearer ${token}`
-            }
+                Authorization: `Bearer ${accessToken}`
+            },
+            timeout: 30000
         })
-
-        console.log(response)
-
+        return response.data
     } catch (e) {
         console.log('ошибк получения юзеров с speedcalls', e.message)
         return null
     }
 }
 
-module.exports = { getEmployes }
+module.exports = { getSpeedCallsToken, getEmployes }
