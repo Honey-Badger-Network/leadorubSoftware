@@ -91,7 +91,16 @@ async function setTransfersToDB(gte, lte) {
           brokerOfLead = leadResidence.broker || brokerInCalls
         }
 
-
+        // крч ебучие проекты и базы их можно найти в пизде истории лида скорозвона
+        // ебучий ты блять скорозвон можешь номральную апишку сделать еблан ты тупой блять
+        if (leadProject === null) {
+          someoneLead = leadInfoPoints.find((item) => {
+            return item.project !== null
+          })
+          if (someoneLead) {
+            leadProject = someoneLead.project
+          }
+        }
 
         let leadInfo = {
           date: dayjs(gte).format('YYYY-MM-DD'),
