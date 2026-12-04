@@ -5,7 +5,6 @@ const mongoose = require('mongoose')
 const crone = require('node-cron')
 const dotenv = require('dotenv')
 
-
 dotenv.config()
 
 const { skorozvonAPI, skorozvonUSER, skorozvonID, skorozvonSecret } = process.env
@@ -555,6 +554,9 @@ async function getLeadTimeline(transfer, onlyTransfers = false) {
         const response = await axios.get(leadURL, {
             headers: {
                 Authorization: `Bearer ${token}`
+            },
+            params: {
+                limit: 50
             }
         });
 
@@ -587,7 +589,7 @@ async function getLeadTimeline(transfer, onlyTransfers = false) {
             let seconds = lead.seconds
             let project = lead.call_project
             
-            // TODO те которые не сегодняшней даты их не пушить в масив 
+            // TODO те которые не сегодняшней даты их не пушить в масив
 
             leadPhoneInfo.push({
                 isAttemptTransfer: isAttemptTransfer,

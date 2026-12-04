@@ -20,9 +20,7 @@ async function setUpdateTokensValues() {
     const cronTenMinutes = '*/10 * * * *'
 
     updateSpeedCallsToken()
-    let data = await geteUsersCalls('2026-11-28', '2026-12-05')
-  
-    console.log(data, 'data data data')
+    // let data = await geteUsersCalls('2026-11-28', '2026-12-05')
 
     crone.schedule(cronTenMinutes, () => {
         updateSpeedCallsToken()

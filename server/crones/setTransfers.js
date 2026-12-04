@@ -99,6 +99,11 @@ async function setTransfersToDB(gte, lte) {
           })
           if (someoneLead) {
             leadProject = someoneLead.project
+          } else {
+            let isIncomingCallLead = leadInfoPoints[leadInfoPoints.length - 1].direction === 'in'
+            // тут isIncomingCallLead = isIncomingCallLead тоесть если первый звонок (касание) было входящием
+            // для лидоруба то это щитается как входящий лид
+            leadProject = isIncomingCallLead === true ? 'Входящие' : 'создан лид сам (без базы)'
           }
         }
 
