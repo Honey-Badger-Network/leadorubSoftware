@@ -1,5 +1,6 @@
 const axios = require('axios')
 const dotenv = require('dotenv')
+const dayjs = require('dayjs')
 
 const tokensModel = require('../models/tokens.js')
 
@@ -9,7 +10,6 @@ const {
     speedCallsClientId,
     speedCallsClientSecret,
     speedCallsBaseUrl = 'http://141.133.184.164:3000',
-    speedCallsTokenScope
 } = process.env
 
 async function requestSpeedCallsToken() {
@@ -17,8 +17,10 @@ async function requestSpeedCallsToken() {
         throw new Error('Не заданы speedCallsClientId и speedCallsClientSecret')
     }
 
-    const body = new URLSearchParams({ grant_type: 'client_credentials' })
-    if (speedCallsTokenScope) body.set('scope', speedCallsTokenScope)
+    const body = new URLSearchParams({ 
+        grant_type: 'client_credentials',
+        scope: 'employees:read calls:read'
+    })
 
     try {
         const response = await axios.post(`${speedCallsBaseUrl}/oauth/token`, body.toString(), {
@@ -99,10 +101,54 @@ async function getEmployes() {
     }
 }
 
+async function getSpeedCallsDataUser(gte, lte, userEmail, accessToken) {
+    try {
+        const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/calls`, {
+            params: {
+                user: userEmail,
+                from: dayjs(gte).format('YYYY-MM-DD'),
+                to: dayjs(lte).format('YYYY-MM-DD')
+            },
+            headers: {
+                Authorization: `Bearer ${accessToken}`
+            }
+        })
+        return response
+    } catch (e) {
+        console.log(e.message)
+        return null
+    }
+}
+
+async function geteUsersCalls(gte, lte) {
+    try {
+        let usersCallsStats = []
+
+        let usersData = await getEmployes()
+        const accessToken = await getSpeedCallsToken()
+
+        for (let user of usersData.items) {
+            let dataOfUser = await getSpeedCallsDataUser(gte, lte, user.email, accessToken)
+            usersCallsStats.push(dataOfUser.data)
+        }
+
+        // тут делаю фильтрацию юзеров по тем кто звонил в этот день
+        let usersWithCalls = usersCallsStats.filter((user) => {
+            return user.calls.totalCalls > 0
+        })
+
+        return usersWithCalls
+    } catch (e) {
+        console.log(`ошибка получения статистики звонков юзера ${e.message}`)
+        return []
+    }
+}
+
 module.exports = {
     getSpeedCallsToken,
     requestSpeedCallsToken,
     refreshSpeedCallsToken,
     upsertTokenSpeedCallsToDB,
-    getEmployes
+    getEmployes,
+    geteUsersCalls
 }

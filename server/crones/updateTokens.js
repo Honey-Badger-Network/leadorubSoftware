@@ -1,5 +1,5 @@
 const crone = require('node-cron')
-const { refreshSpeedCallsToken } = require('../services/speedCallsService.js')
+const { refreshSpeedCallsToken, geteUsersCalls } = require('../services/speedCallsService.js')
 
 
 // TODO если будут еще какието то интеграция то по токенам буду обновлять их сдесь
@@ -16,11 +16,14 @@ async function updateSpeedCallsToken() {
     }
 }
 
-function setUpdateTokensValues() {
+async function setUpdateTokensValues() {
     const cronTenMinutes = '*/10 * * * *'
 
     updateSpeedCallsToken()
+    let data = await geteUsersCalls('2026-11-28', '2026-12-05')
   
+    console.log(data, 'data data data')
+
     crone.schedule(cronTenMinutes, () => {
         updateSpeedCallsToken()
     }, { timezone: 'Europe/Moscow' })
