@@ -9,8 +9,10 @@ const cors = require('cors');
 
 const { setTransfersCrone } = require('./crones/setTransfers.js')
 const { setUsersStatsCrone } = require('./crones/setUsersStats.js')
-const { updateTransfersCrone } = require('./crones/updateUsersTransfers.js')
 const { setBonusesDataCron } = require('./crones/setBonuses.js')
+const { setBasesStatsCrone } = require('./crones/setBasesStats.js')
+const { setCallsProjectsCron } = require('./crones/setCallsProjects.js')
+const { setUpdateTokensValues } = require('./crones/updateTokens.js')
 
 const usersRoute = require('./routes/usersRoute.js')
 const leadsRoute = require('./routes/leadsRoute.js')
@@ -21,21 +23,13 @@ const skorozvonRoute = require('./routes/skorozvonRoute.js')
 const bonusesRoute = require('./routes/bonusesRoute.js')
 const ropRoute = require('./routes/ropRoute.js')
 const baseStatsRoute = require('./routes/baseStatsRoute.js')
-const { setBasesStatsCrone } = require('./crones/setBasesStats.js')
-const { setResidenceSyncCrone } = require('./crones/syncResidenceWeek.js')
-const { setCallsProjectsCron } = require('./crones/setCallsProjects.js')
 const callsProjectsRoute = require('./routes/callsProjectsRoute.js')
 const callsProjectsConfigRoute = require('./routes/callsProjectsConfigRoute.js')
-
-const { getEmployes } = require('./services/speedCallsService.js')
-
-getEmployes()
 
 setBonusesDataCron()
 setTransfersCrone()
 setUsersStatsCrone()
-// setResidenceSyncCrone()
-// updateTransfersCrone()
+setUpdateTokensValues()
 
 dotenv.config()
 

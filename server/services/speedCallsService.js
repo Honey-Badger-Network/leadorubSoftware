@@ -1,6 +1,8 @@
 const axios = require('axios')
 const dotenv = require('dotenv')
 
+const tokensModel = require('../models/tokens.js')
+
 dotenv.config()
 
 const {
@@ -16,7 +18,7 @@ async function getSpeedCallsToken() {
 
     const body = new URLSearchParams({
         grant_type: 'client_credentials',
-        scope: 'employees:read'
+        scope: 'employees:read calls:read'
     })
 
     try {
@@ -35,6 +37,15 @@ async function getSpeedCallsToken() {
     } catch (error) {
         const details = error.response?.data ? `: ${JSON.stringify(error.response.data)}` : ''
         throw new Error(`Ошибка получения токена SpeedCalls (${error.response?.status || 'network'}): ${error.message}${details}`)
+    }
+}
+
+async function upsertTokenSpeedCallsToDB(token) {
+    try {
+        const resultToUpdate = await tokensModel.findOneAndUpdate()
+        // название интеграции speedCalls
+    } catch (e) {
+        console.log(`ошибка обновления токена speedCalls в БД ${e.message}`)
     }
 }
 
