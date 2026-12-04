@@ -32,6 +32,25 @@
           <el-input v-model="lte" type="date" :disabled="isLoading" />
         </label>
 
+        <label class="analytics-filter__field analytics-filter__field--user">
+          <span>Лидоруб</span>
+          <el-select
+            v-model="selectedUserName"
+            clearable
+            filterable
+            placeholder="Все лидорубы"
+            :disabled="isLoading"
+          >
+            <el-option label="Все лидорубы" value="" />
+            <el-option
+              v-for="user in users"
+              :key="user.name"
+              :label="user.name"
+              :value="user.name"
+            />
+          </el-select>
+        </label>
+
         <el-button
           class="analytics-filter__submit"
           native-type="submit"
@@ -101,7 +120,18 @@
         :description="projects.length ? 'Проекты отсортированы по количеству полученных лидов.' : 'За выбранный период данных не найдено.'"
       >
         <template #actions>
-          <span v-if="projects.length" class="projects-count">{{ projects.length }} баз</span>
+          <div class="projects-actions">
+            <span v-if="projects.length" class="projects-count">{{ projects.length }} баз</span>
+            <el-button
+              v-if="projects.length"
+              type="success"
+              plain
+              :loading="isExporting"
+              @click="exportToExcel"
+            >
+              Скачать Excel
+            </el-button>
+          </div>
         </template>
 
         <div v-loading="isLoading" class="projects-area">
@@ -237,16 +267,22 @@ export default {
     return {
       gte: today,
       lte: today,
+      selectedUserName: '',
+      users: [],
       projects: [],
       coverage: null,
       isLoading: false,
       hasRequested: false,
       errorMessage: '',
+      isExporting: false,
       expandedProjects: {},
       phonesPreviewLimit: 8,
       projectMetrics: PROJECT_METRICS,
       distributionMetrics: DISTRIBUTION_METRICS
     }
+  },
+  mounted() {
+    this.fetchUsers()
   },
   computed: {
     periodLabel() {
@@ -350,7 +386,8 @@ export default {
           col: 'api/bases/analytics',
           params: {
             gte: this.gte,
-            lte: this.lte
+            lte: this.lte,
+            ...(this.selectedUserName ? { userName: this.selectedUserName } : {})
           }
         })
 
@@ -363,6 +400,50 @@ export default {
         this.errorMessage = error.response?.data?.msg || error.message || 'Неизвестная ошибка'
       } finally {
         this.isLoading = false
+      }
+    },
+    async fetchUsers() {
+      try {
+        const response = await this.$store.dispatch('getDataList', { col: 'api/users/getList' })
+        this.users = (response.data || [])
+          .filter((user) => user && user.name)
+          .sort((a, b) => String(a.name).localeCompare(String(b.name), 'ru'))
+      } catch (error) {
+        this.users = []
+      }
+    },
+    escapeExcelValue(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+    },
+    async exportToExcel() {
+      if (!this.projects.length) return
+
+      this.isExporting = true
+      try {
+        const headers = ['База / проект', 'Звонки', 'Лиды', 'Целевые', 'Холды', 'Телефоны']
+        const rows = this.projects.map((project) => [
+          project.projectName,
+          project.countCalls,
+          project.countLeads,
+          project.countTargets,
+          project.countHolds,
+          project.phones.join(', ')
+        ])
+        const tableRows = [headers, ...rows].map((row) => `<tr>${row.map((cell) => `<td>${this.escapeExcelValue(cell)}</td>`).join('')}</tr>`).join('')
+        const html = `<html><head><meta charset="UTF-8"></head><body><h3>Аналитика баз</h3><p>Период: ${this.escapeExcelValue(this.periodLabel)}${this.selectedUserName ? `; Лидоруб: ${this.escapeExcelValue(this.selectedUserName)}` : ''}</p><table border="1"><tbody>${tableRows}</tbody></table></body></html>`
+        const blob = new Blob([`\ufeff${html}`], { type: 'application/vnd.ms-excel;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `analytics-bases-${this.gte}-${this.lte}${this.selectedUserName ? `-${this.selectedUserName}` : ''}.xls`
+        link.click()
+        URL.revokeObjectURL(url)
+      } finally {
+        this.isExporting = false
       }
     },
     getTargetConversion(project) {
@@ -447,6 +528,10 @@ export default {
   width: min(240px, 100%);
 }
 
+.analytics-filter__field--user {
+  width: min(260px, 100%);
+}
+
 .analytics-filter__field > span {
   color: var(--el-text-color-secondary);
   font-size: 11px;
@@ -468,6 +553,12 @@ export default {
 .base-analytics-alert {
   margin-bottom: 20px;
   border-radius: 12px;
+}
+
+.projects-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .summary-grid {
