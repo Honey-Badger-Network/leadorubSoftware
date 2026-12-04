@@ -89,6 +89,12 @@ const router = createRouter({
       meta: { requiresAuth: true, onlyAdmin: true }
     },
     {
+      path: '/tokens',
+      name: 'tokens',
+      component: () => import('../views/TokensView.vue'),
+      meta: { requiresAuth: true, onlyAdmin: true }
+    },
+    {
       path: '/residence-reconciliation',
       name: 'residenceReconciliation',
       component: () => import('../views/ResidenceReconciliationView.vue'),

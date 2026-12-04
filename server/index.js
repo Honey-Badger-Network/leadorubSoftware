@@ -25,11 +25,11 @@ const ropRoute = require('./routes/ropRoute.js')
 const baseStatsRoute = require('./routes/baseStatsRoute.js')
 const callsProjectsRoute = require('./routes/callsProjectsRoute.js')
 const callsProjectsConfigRoute = require('./routes/callsProjectsConfigRoute.js')
+const tokensRoute = require('./routes/tokensRoute.js')
 
 setBonusesDataCron()
 setTransfersCrone()
 setUsersStatsCrone()
-setUpdateTokensValues()
 
 dotenv.config()
 
@@ -90,12 +90,14 @@ app.use(ropRoute)
 app.use(baseStatsRoute)
 app.use(callsProjectsRoute)
 app.use(callsProjectsConfigRoute)
+app.use(tokensRoute)
 
 
 async function startConnectToDB() {
     try {
         const uri = `mongodb://${MONGO_USER}:${MONGO_PASS}@${MONGO_URL}:${MONGO_PORT}/${DATABASE_NAME}?authSource=admin`;
         await mongoose.connect(uri);
+        setUpdateTokensValues()
         setBasesStatsCrone()
         setCallsProjectsCron()
     } catch (err) {

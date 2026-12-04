@@ -1,32 +1,29 @@
-const dayjs = require('dayjs')
-const axios = require('axios')
-const mongoose = require('mongoose')
 const crone = require('node-cron')
-const dotenv = require('dotenv')
-
-const { getSpeedCallsToken } = require('../services/speedCallsService.js')
+const { refreshSpeedCallsToken } = require('../services/speedCallsService.js')
 
 
 // TODO если будут еще какието то интеграция то по токенам буду обновлять их сдесь
 
 
-async function getSpeedCalls() {
+async function updateSpeedCallsToken() {
     try {
-        const token = await getSpeedCallsToken()
-        console.log(token, 'token for speedCalls')
+        const token = await refreshSpeedCallsToken()
+        console.log(`токен speedCalls обновлён до ${token.expiresAt?.toISOString?.() || 'неизвестного срока'}`)
+        return token
     } catch (e) {
         console.log(`ошибка обновления ткоена speedCalls ${e.message}`)
+        return null
     }
 }
 
 function setUpdateTokensValues() {
-    const cronTenMinutes = '0,10 * * * *'
+    const cronTenMinutes = '*/10 * * * *'
 
-    getSpeedCalls()
+    updateSpeedCallsToken()
   
     crone.schedule(cronTenMinutes, () => {
-        getSpeedCalls()
-    })
+        updateSpeedCallsToken()
+    }, { timezone: 'Europe/Moscow' })
 }
 
-module.exports = { setUpdateTokensValues }
+module.exports = { setUpdateTokensValues, updateSpeedCallsToken }

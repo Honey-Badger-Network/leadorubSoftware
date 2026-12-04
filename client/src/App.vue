@@ -102,7 +102,7 @@
 <script>
 import { markRaw } from 'vue'
 import { useRoute } from 'vue-router'
-import { User, House, Service, Star, View, Money, Phone, ArrowRight, ArrowDown, Menu, List, Coin, Histogram, DataAnalysis, Discount, DocumentChecked, Clock, DataBoard, Setting } from '@element-plus/icons-vue'
+import { User, House, Service, Star, View, Money, Phone, ArrowRight, ArrowDown, Menu, List, Coin, Histogram, DataAnalysis, Discount, DocumentChecked, Clock, DataBoard, Setting, Key } from '@element-plus/icons-vue'
 import AppHeader from './components/AppHeader.vue'
 
 export default {
@@ -125,10 +125,10 @@ export default {
     ArrowRight,
     Menu,
     User,
-    AppHeader,
+          AppHeader,
     List,
     Phone,
-    Histogram
+          Histogram
   },
   computed: {
     showSidebar() {
@@ -230,6 +230,12 @@ export default {
           label: 'Проекты для крона',
           path: '/calls-projects-settings',
           icon: markRaw(Setting),
+          condition: () => this.rankName === 'admin'
+        },
+        {
+          label: 'Токены интеграций',
+          path: '/tokens',
+          icon: markRaw(Key),
           condition: () => this.rankName === 'admin'
         },
         {
