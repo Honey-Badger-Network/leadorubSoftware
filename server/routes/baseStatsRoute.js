@@ -32,12 +32,14 @@ router.get('/api/bases/analytics/status', async (req, res) => {
 })
 
 router.get('/api/bases/analytics', async (req, res) => {
-    const { gte, lte } = req.query
+    const { gte, lte, userName } = req.query
     if (!isValidPeriod(gte, lte)) return res.status(400).json({ msg: 'Укажите корректные даты начала и окончания периода' })
     try {
-        const filter = { date: { $gte: gte, $lte: lte } }
+        const snapshotFilter = { date: { $gte: gte, $lte: lte } }
+        const leadsFilter = { date: { $gte: gte, $lte: lte } }
+        if (typeof userName === 'string' && userName.trim()) leadsFilter.userName = userName.trim()
         const [snapshots, leads] = await Promise.all([
-            baseStats.find(filter).lean(), leadsModel.find(filter).lean()
+            baseStats.find(snapshotFilter).lean(), leadsModel.find(leadsFilter).lean()
         ])
         const expectedDays = dayjs(lte).diff(dayjs(gte), 'day') + 1
         res.json({
