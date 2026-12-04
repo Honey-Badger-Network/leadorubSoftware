@@ -144,11 +144,32 @@ async function geteUsersCalls(gte, lte) {
     }
 }
 
+async function getSummaryUsersCalls(gte, lte) {
+    try {
+
+        const accessToken = await getSpeedCallsToken()
+
+        const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/calls/summary`, {
+            params: {
+                from: dayjs(gte).format('YYYY-MM-DD'),
+                to: dayjs(lte).format('YYYY-MM-DD')
+            },
+            headers: {
+                Authorization: `Bearer ${accessToken}`
+            }
+        })
+    } catch (e) {
+        console.log(e.message)
+        return []
+    }
+}
+
 module.exports = {
     getSpeedCallsToken,
     requestSpeedCallsToken,
     refreshSpeedCallsToken,
     upsertTokenSpeedCallsToDB,
     getEmployes,
-    geteUsersCalls
+    geteUsersCalls,
+    getSummaryUsersCalls
 }
