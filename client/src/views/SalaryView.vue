@@ -210,6 +210,7 @@
 <script>
 
     import dayjs from 'dayjs'
+  import { restrictedUsers } from '../config/restrictedUsers.js'
     import axios from 'axios'
     import SalaryFinanceDialog from '../components/SalaryFinanceDialog.vue'
     import 'dayjs/locale/ru'
@@ -269,7 +270,10 @@
                     col: 'api/salary/get',
                     params: period
                 })
-                this.salaryTableData = response.data
+                const currentUser = this.$store.getters['getUserObject']
+                this.salaryTableData = currentUser?.rankName === 'admin'
+                    ? response.data
+                    : response.data.filter(user => !restrictedUsers.includes(user.name) || currentUser?.name === user.name)
                 await this.getBestLidorub()
             },
             showLeadsByUser(user) {

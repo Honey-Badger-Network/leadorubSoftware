@@ -564,13 +564,31 @@ async function getLeadTimeline(transfer, onlyTransfers = false) {
 
         let leadPhoneInfo = []
 
-        for (let lead of leads.data) {
-            let user = lead.called_user || lead.manager;
+        console.log(leads.data, 'a leads.data leads.data')
 
-            if (user) {
-                userName = user;
-                break;
-            }
+        // for (let lead of leads.data) {
+        //     let user = lead.called_user || lead.manager;
+
+        //     if (user && lead.result === 'Целевой Лид') {
+        //         userName = user;
+        //         break;
+        //     } else if (user) {
+        //         userName = user;
+        //     }
+        // }
+
+        let user = leads.data.find((lead) => {
+            return lead.result === 'Целевой Лид' && (lead.called_user || lead.manager)
+        })
+
+        if (!user) {
+            user = leads.data.find((lead) => {
+                return (lead.called_user || lead.manager)
+            })
+        }
+
+        if (user) {
+            userName = user.called_user || user.manager;
         }
 
         var currentUser = null
