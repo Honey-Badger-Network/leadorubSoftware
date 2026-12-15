@@ -1,16 +1,6 @@
 const METRICS = ['countCalls', 'countContacts', 'realConversations', 'uniqueTransfers', 'totalCost', 'countLeads', 'countTargets', 'countHolds', 'holdAmount']
 
-function parseCost(value) {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : 0
-    if (value && typeof value === 'object') return parseCost(value.amount ?? value.value ?? value.total)
-    if (typeof value === 'string') {
-        const match = value.replace(/\s/g, '').match(/-?\d+(?:[.,]\d+)?/)
-        if (match) {
-            return parseFloat(match[1].replace(',', '.'))
-        }
-    }
-    return 0
-}
+const CALL_COST_KOPECKS = 170
 
 function normalizeName(value) {
     return typeof value === 'string' && value.trim() ? value.trim() : 'Без названия'
@@ -27,10 +17,8 @@ function aggregateBases(calls = [], leads = [], snapshots = []) {
         return bases.get(name)
     }
     for (const row of snapshots) {
-        // у нас за каждый звонок тратится 1.7
         const base = getBase(row.name)
         base.countCalls += Number(row.countCalls) || 0
-        base.totalCost += 1.7
         base.realConversations += Number(row.realConversations) || 0
         for (const phone of row.phones || []) {
             const normalized = normalizePhone(phone)
@@ -41,7 +29,6 @@ function aggregateBases(calls = [], leads = [], snapshots = []) {
         const project = call.call_project ?? call.project
         const base = getBase(typeof project === 'object' && project ? project.name : project)
         base.countCalls++
-        base.totalCost += 1.7
         if (call.duration > 0 || call.talk_duration > 0) base.realConversations++
         const phone = normalizePhone(call.phone ?? call.number)
         if (phone) base._contactPhones.add(phone)
@@ -62,6 +49,8 @@ function aggregateBases(calls = [], leads = [], snapshots = []) {
         base.leads.push(lead)
     }
     return [...bases.values()].map(base => {
+        // Calculate from the final call count for both fresh calls and saved daily snapshots.
+        base.totalCost = Math.round(base.countCalls * CALL_COST_KOPECKS) / 100
         base.countContacts = base._contactPhones.size
         delete base._contactPhones
         base.costPerTarget = base.countTargets ? base.totalCost / base.countTargets : 0

@@ -33,7 +33,11 @@
           <article v-for="project in filteredProjects" :key="project.projectName" class="project-card">
             <header class="project-card-heading">
               <div class="project-icon"><el-icon><DataAnalysis /></el-icon></div>
-              <div class="project-title"><span>БАЗА / ПРОЕКТ</span><button class="base-name" @click="openDetails(project, 'all')">{{ project.projectName }}</button></div>
+              <div class="project-title">
+                <span>БАЗА / ПРОЕКТ</span>
+                <button class="base-name" @click="openDetails(project, 'all')">{{ project.projectName }}</button>
+                <div class="project-call-count">Звонков: <strong>{{ number(project.countCalls) }}</strong></div>
+              </div>
               <span class="conversion-badge">{{ project.countLeads ? number(project.countTargets / project.countLeads * 100) + '% целевых' : 'Нет лидов' }}</span>
             </header>
             <div v-if="view === 'efficiency'" class="efficiency-body">
@@ -259,6 +263,8 @@ export default {
 .project-title > span { display: block; font-size: 9px; font-weight: 600; letter-spacing: 1.1px; color: var(--el-text-color-secondary); margin-bottom: 5px; }
 .base-name { display: block; padding: 0; border: 0; background: none; color: var(--el-text-color-primary); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .project-title .base-name { font-size: 17px; font-weight: 650; line-height: 1.35; letter-spacing: -.25px; }
+.project-call-count { margin-top: 7px; color: var(--el-text-color-secondary); font-size: 12px; }
+.project-call-count strong { color: var(--el-text-color-regular); font-weight: 600; font-variant-numeric: tabular-nums; }
 .conversion-badge { padding: 6px 9px; border-radius: 7px; background: var(--el-fill-color-light); color: var(--el-text-color-regular); font-size: 10px; white-space: nowrap; }
 .efficiency-body { padding: 0 24px 24px; }
 .result-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 18px 0 22px; border-bottom: 1px solid var(--el-border-color-lighter); }
