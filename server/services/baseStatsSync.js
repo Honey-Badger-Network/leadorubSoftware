@@ -30,7 +30,7 @@ function createBaseStatsSync({ model, leadsModel, fetchCalls, now = () => new Da
                     try {
                         const source = await fetchCalls(key, key)
                         values = {
-                            bases: aggregateBases(source.calls, leads),
+                        bases: aggregateBases(source.calls, leads),
                             status: source.unresolvedCalls ? 'partial' : 'success',
                             unresolvedCalls: source.unresolvedCalls, warnings: source.warnings,
                             lastError: '', callsFetchedAt: now(), lastAttemptAt: now()

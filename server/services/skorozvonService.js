@@ -564,8 +564,6 @@ async function getLeadTimeline(transfer, onlyTransfers = false) {
 
         let leadPhoneInfo = []
 
-        console.log(leads.data, 'a leads.data leads.data')
-
         // for (let lead of leads.data) {
         //     let user = lead.called_user || lead.manager;
 

@@ -3,9 +3,15 @@ const { Schema, model } = require('mongoose')
 const base = new Schema({
     name: { type: String, required: true },
     countCalls: { type: Number, default: 0 },
+    countContacts: { type: Number, default: 0 },
+    realConversations: { type: Number, default: 0 },
+    uniqueTransfers: { type: Number, default: 0 },
+    totalCost: { type: Number, default: 0 },
+    holdAmount: { type: Number, default: 0 },
     countLeads: { type: Number, default: 0 },
     countTargets: { type: Number, default: 0 },
-    countHolds: { type: Number, default: 0 }
+    countHolds: { type: Number, default: 0 },
+    phones: [String]
 }, { _id: false })
 
 // One atomic snapshot per day, including days with no calls or leads.
