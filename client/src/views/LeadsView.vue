@@ -185,7 +185,11 @@
               <p><strong>Оффер:</strong> {{ item.offerName }}</p>
               <p><strong>Цена:</strong> {{ item.price }}</p>
               <p><strong>Брокер:</strong> {{ item.broker }}</p>
-              <p><strong>Статус:</strong> {{ item.status }}</p>
+              <p><strong>Статус:</strong>
+                <el-tag style="margin-left: 10px;" :type="getOfferStatus(item.status).type">
+                  {{ getOfferStatus(item.status).label }}
+                </el-tag>
+              </p>
             </el-card>
           </li>
         </ul>
@@ -317,6 +321,34 @@
   import FormItemSelect from '../components/FormItemSelect.vue'
   import { ElMessage } from 'element-plus';
   import { Plus, Delete, ChatDotRound } from '@element-plus/icons-vue'
+
+
+  const statusesObject = {
+    'hold': {
+      label: 'Холд',
+      type: 'success'
+    },
+    'confirmed': {
+      label: 'Подтвержден',
+      type: 'warning'
+    },
+    'refused': {
+      label: 'Отказ',
+      type: 'danger'
+    },
+    'invalid': {
+      label: 'Нецелевой',
+      type: 'danger'
+    },
+    'breaked': {
+      label: 'Обрыв связи',
+      type: 'primary'
+    },
+    'created': {
+      label: 'Создан (не обработан)',
+      type: 'info'
+    }
+  }
 
   
   export default {
@@ -567,6 +599,9 @@
 
         return type
       },
+      getOfferStatus(status) {
+        return statusesObject[status] || { label: status || 'Не указан', type: 'info' }
+      },
       handlePageChange({ page, rowsInPage }) {
         this.rowsInPage = rowsInPage
         this.updateCurrentData(page, rowsInPage)
@@ -594,7 +629,7 @@
     }
   }
 </script>
-  
+
 <style>
   .table-data {
     margin-top: 30px;

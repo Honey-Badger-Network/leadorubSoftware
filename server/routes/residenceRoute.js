@@ -115,19 +115,28 @@ router.get('/api/residence/offersList', async (req, res) => {
         let offersObject = {}
 
         response.data.data.forEach((offer) => {
+
+            console.log(offer, 'offer?.regionId?.name')
+
             if (offersObject[offer?.regionId?.name]) {
                 offersObject[offer?.regionId?.name].countOffers += 1
+                offersObject[offer?.regionId?.name].offers.push({
+                    name: offer?.name,
+                    companyId: offer?.companyId
+                })
             } else {
                 offersObject[offer?.regionId?.name] = {
                     region: offer?.regionId?.name,
                     countOffers: 1,
+                    offers: [{
+                        name: offer?.name,
+                        companyId: offer?.companyId
+                    }]
                 }
             }
         })
 
         let offersArray = Object.values(offersObject)
-
-        console.log(offersArray, '!!!!!')
 
         res.status(200).json({ data: offersArray })
 
