@@ -27,9 +27,10 @@ function aggregateBases(calls = [], leads = [], snapshots = []) {
         return bases.get(name)
     }
     for (const row of snapshots) {
+        // у нас за каждый звонок тратится 1.7
         const base = getBase(row.name)
         base.countCalls += Number(row.countCalls) || 0
-        base.totalCost += parseCost(row.totalCost ?? row.cost)
+        base.totalCost += 1.7
         base.realConversations += Number(row.realConversations) || 0
         for (const phone of row.phones || []) {
             const normalized = normalizePhone(phone)
@@ -40,7 +41,7 @@ function aggregateBases(calls = [], leads = [], snapshots = []) {
         const project = call.call_project ?? call.project
         const base = getBase(typeof project === 'object' && project ? project.name : project)
         base.countCalls++
-        base.totalCost += parseCost(call.totalCost ?? call.total_cost ?? call.cost)
+        base.totalCost += 1.7
         if (call.duration > 0 || call.talk_duration > 0) base.realConversations++
         const phone = normalizePhone(call.phone ?? call.number)
         if (phone) base._contactPhones.add(phone)
