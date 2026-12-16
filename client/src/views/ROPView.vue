@@ -9,6 +9,7 @@
       <div class="analytics-hero__period">
         <span>Выбранный период</span>
         <strong>{{ periodLabel }}</strong>
+        <el-button type="primary" :loading="isExporting" :disabled="!canExport" @click="exportExcel" style="margin-top: 12px">Скачать отчёт в Excel</el-button>
       </div>
     </section>
 
@@ -230,6 +231,8 @@
 </template>
 
 <script>
+import { downloadReport, ropReportSheets } from '@/utils/excelReports'
+import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import 'dayjs/locale/ru'
 import { Histogram } from '@element-plus/icons-vue'
@@ -306,6 +309,8 @@ export default {
       brokersData: [],
       dailyDynamics: [],
       isLoading: false,
+      isExporting: false,
+      loadedPeriod: null,
       errorMessage: '',
       requestId: 0,
       datePresets: [
@@ -325,6 +330,9 @@ export default {
     }
   },
   computed: {
+    canExport() {
+      return !this.isLoading && !this.errorMessage && !!this.cardsData && this.loadedPeriod?.gte === this.dateRange?.[0] && this.loadedPeriod?.lte === this.dateRange?.[1]
+    },
     periodLabel() {
       if (!this.dateRange?.length) {
         return 'Период не выбран'
@@ -351,6 +359,17 @@ export default {
     await this.fetchData()
   },
   methods: {
+    async exportExcel() {
+      if (!this.canExport || this.isExporting) return
+      this.isExporting = true
+      try {
+        await downloadReport(ropReportSheets(this), this.loadedPeriod, 'Аналитика_РОП')
+      } catch {
+        ElMessage.error('Не удалось создать Excel-отчёт. Попробуйте ещё раз.')
+      } finally {
+        this.isExporting = false
+      }
+    },
     changeFastDate(mode) {
       const now = dayjs()
       let start = now
@@ -405,6 +424,7 @@ export default {
           return
         }
 
+        this.loadedPeriod = { gte: this.dateRange[0], lte: this.dateRange[1] }
         this.cardsData = response.data.cardsData
         this.lidorubsData = response.data.lidorubsData || []
         this.brokersData = response.data.brokersData || []

@@ -50,7 +50,7 @@ function aggregateBases(calls = [], leads = [], snapshots = []) {
     }
     return [...bases.values()].map(base => {
         // Calculate from the final call count for both fresh calls and saved daily snapshots.
-        base.totalCost = Math.round(base.countCalls * CALL_COST_KOPECKS) / 100
+        base.totalCost = (base.countCalls * 0.3)
         base.countContacts = base._contactPhones.size
         delete base._contactPhones
         base.costPerTarget = base.countTargets ? base.totalCost / base.countTargets : 0

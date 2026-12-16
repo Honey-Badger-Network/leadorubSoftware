@@ -3,7 +3,11 @@
         eyebrow="Финансы команды"
         title="Зарплатная"
         description="Расчёт выплат, бонусов и эффективности сотрудников за выбранный период."
-    />
+    >
+        <template #actions>
+            <el-button v-if="userRole === 'admin'" type="primary" :loading="isExporting" :disabled="!canExport" @click="exportExcel">Скачать в Excel</el-button>
+        </template>
+    </PageHeader>
 
 
     <PagePanel
@@ -209,6 +213,8 @@
 
 <script>
 
+    import { downloadReport, salaryReportSheets } from '@/utils/excelReports'
+    import { ElMessage } from 'element-plus'
     import dayjs from 'dayjs'
   import { restrictedUsers } from '../config/restrictedUsers.js'
     import axios from 'axios'
@@ -223,6 +229,10 @@
         data() {
             return {
                 salaryTableData: [],
+                isLoading: false,
+                isExporting: false,
+                loadedPeriod: null,
+                requestId: 0,
                 financeRulesVisible: false,
                 financeRulesUser: null,
                 gte: dayjs(new Date).format('YYYY-MM-DD'),
@@ -249,7 +259,23 @@
             ArrowDown,
             User
         },
+        computed: {
+            canExport() {
+                return this.userRole === 'admin' && !this.isLoading && this.loadedPeriod?.gte === this.gte && this.loadedPeriod?.lte === this.lte && this.salaryTableData.some(user => user.email !== 'total@total.com')
+            }
+        },
         methods: {
+            async exportExcel() {
+                if (!this.canExport || this.isExporting) return
+                this.isExporting = true
+                try {
+                    await downloadReport(salaryReportSheets(this.salaryTableData), this.loadedPeriod, 'Расчёт_чистой')
+                } catch {
+                    ElMessage.error('Не удалось создать Excel-отчёт. Попробуйте ещё раз.')
+                } finally {
+                    this.isExporting = false
+                }
+            },
             openFinanceRules(row) {
                 if (this.userRole !== 'admin') return
                 this.financeRulesUser = row
@@ -265,16 +291,31 @@
                 }
             },
             async getSalaryData() {
-                const period = { gte: dayjs(this.gte).format('YYYY-MM-DD'), lte: dayjs(this.lte).format('YYYY-MM-DD') }
-                const response = await this.$store.dispatch('getDataList', {
-                    col: 'api/salary/get',
-                    params: period
-                })
-                const currentUser = this.$store.getters['getUserObject']
-                this.salaryTableData = currentUser?.rankName === 'admin'
-                    ? response.data
-                    : response.data.filter(user => !restrictedUsers.includes(user.name) || currentUser?.name === user.name)
-                await this.getBestLidorub()
+                const period = { gte: this.gte, lte: this.lte }
+                if (!period.gte || !period.lte || period.gte > period.lte) {
+                    ElMessage.error('Укажите корректный период')
+                    return
+                }
+                const requestId = ++this.requestId
+                this.isLoading = true
+                this.loadedPeriod = null
+                try {
+                    const response = await this.$store.dispatch('getDataList', {
+                        col: 'api/salary/get',
+                        params: period
+                    })
+                    if (requestId !== this.requestId) return
+                    const currentUser = this.$store.getters['getUserObject']
+                    this.salaryTableData = currentUser?.rankName === 'admin'
+                        ? response.data
+                        : response.data.filter(user => !restrictedUsers.includes(user.name) || currentUser?.name === user.name)
+                    this.loadedPeriod = period
+                    await this.getBestLidorub()
+                } catch {
+                    if (requestId === this.requestId) ElMessage.error('Не удалось загрузить зарплатный расчёт')
+                } finally {
+                    if (requestId === this.requestId) this.isLoading = false
+                }
             },
             showLeadsByUser(user) {
                 this.modalToShowLeads = true
