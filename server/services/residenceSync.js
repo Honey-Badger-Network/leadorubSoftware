@@ -95,6 +95,7 @@ function summarizeResidenceLeadRecords(records) {
  * date = дата любого произвольного дня той недели, за которую выполняется сверка
  */
 async function createResidenceSync(date = new Date()) {
+    const updatedLeadsDates = new Set()
     try {
         const selectedDate = dayjs(date).format('YYYY-MM-DD')
         const weekDates = getWeekDates(selectedDate)
@@ -107,7 +108,6 @@ async function createResidenceSync(date = new Date()) {
         const updatedAt = dayjs().format('YYYY-MM-DD')
         let updated = 0
         let matched = 0
-        const updatedLeadsDates = new Set()
 
         for (const lead of leadsByDate) {
             const matches = residenceRecords.filter(item => normalizePhone(item.phone) === normalizePhone(lead.phone))
@@ -166,9 +166,22 @@ async function createResidenceSync(date = new Date()) {
         }
 
         return { gte: startWeek, lte: endWeek, checked: leadsByDate.length, matched, updated, updatedLeadsDates: [...updatedLeadsDates].sort() }
-    } catch (e) {
-        console.log(e)
-        return null
+    } finally {
+        // Rebuild each changed day once, including changes saved before a later sync error.
+        // Keep this here so direct sync calls also update payroll after writing history.
+        if (updatedLeadsDates.size) {
+            const { setUsersStatsToDB } = require('../crones/setUsersStats')
+            const errors = []
+            for (const leadDate of [...updatedLeadsDates].sort()) {
+                try {
+                    await setUsersStatsToDB(leadDate, leadDate)
+                } catch (error) {
+                    errors.push(error)
+                    console.error(`Ошибка перерасчёта зарплатной за ${leadDate}: ${error.message}`)
+                }
+            }
+            if (errors.length) throw new AggregateError(errors, 'Не удалось пересчитать зарплатную после сверки с резиденцией')
+        }
     }
 }
 
