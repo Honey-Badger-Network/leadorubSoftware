@@ -84,7 +84,7 @@
           <el-table-column prop="date" label="Дата" width="110" />
           <el-table-column prop="phone" label="Телефон" min-width="145" />
           <el-table-column prop="userName" label="Лидоруб" min-width="145" />
-          <el-table-column label="Статус" min-width="155"><template #default="{ row }"><el-tag size="small" :type="Number(row.countHold) > 0 ? 'success' : 'info'">{{ statusLabel(row.residenceStatus) }}</el-tag><small class="base-subtitle">{{ row.statusOKK ? 'Целевой по ОКК' : 'Не отмечен целевым' }}</small></template></el-table-column>
+          <el-table-column label="Статус" min-width="155"><template #default="{ row }"><el-tag size="small" :type="statusType(row.residenceStatus)">{{ statusLabel(row.residenceStatus) }}</el-tag><small class="base-subtitle">{{ row.statusOKK ? 'Целевой по ОКК' : 'Не отмечен целевым' }}</small></template></el-table-column>
           <el-table-column label="Холды" width="120" align="right"><template #default="{ row }">{{ number(row.countHold) }}<small class="base-subtitle">{{ money(row.price) }}</small></template></el-table-column>
           <el-table-column prop="commentOKK" label="Комментарий ОКК / причина" min-width="240"><template #default="{ row }">{{ row.commentOKK || 'Комментарий не указан' }}</template></el-table-column>
         </el-table>
@@ -163,6 +163,7 @@ export default {
     money(value) { return value == null ? '—' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 }).format(this.numeric(value)) },
     displayMetric(row, metric) { return metric.money ? this.money(row[metric.key]) : this.number(row[metric.key]) },
     statusLabel(status) { return { hold: 'Холд', confirmed: 'Подтверждён', refused: 'Отказ', invalid: 'Нецелевой', breaked: 'Обрыв связи', created: 'В работе' }[status] || status || 'Не указан' },
+    statusType(status) { return { hold: 'success', confirmed: 'warning', refused: 'danger', invalid: 'danger', breaked: 'primary', created: 'info' }[status] || 'info' },
     changeView(view) { this.view = view; this.sort = { prop: 'countTargets', order: 'descending' } },
     selectPeriod(days) { this.gte = dayjs().subtract(days - 1, 'day').format('YYYY-MM-DD'); this.lte = dayjs().format('YYYY-MM-DD'); this.fetchProjectsAnalytics() },
     normalizeProject(project, index, user) {
