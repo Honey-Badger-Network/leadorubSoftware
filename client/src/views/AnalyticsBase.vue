@@ -95,6 +95,7 @@
 </template>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 import dayjs from 'dayjs'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, Download, Search } from '@element-plus/icons-vue'
@@ -162,7 +163,7 @@ export default {
     number(value) { return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(this.numeric(value)) },
     money(value) { return value == null ? '—' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 }).format(this.numeric(value)) },
     displayMetric(row, metric) { return metric.money ? this.money(row[metric.key]) : this.number(row[metric.key]) },
-    statusLabel(status) { return { hold: 'Холд', confirmed: 'Подтверждён', refused: 'Отказ', invalid: 'Нецелевой', breaked: 'Обрыв связи', created: 'В работе' }[status] || status || 'Не указан' },
+    statusLabel,
     statusType(status) { return { hold: 'success', confirmed: 'warning', refused: 'danger', invalid: 'danger', breaked: 'primary', created: 'info' }[status] || 'info' },
     changeView(view) { this.view = view; this.sort = { prop: 'countTargets', order: 'descending' } },
     selectPeriod(days) { this.gte = dayjs().subtract(days - 1, 'day').format('YYYY-MM-DD'); this.lte = dayjs().format('YYYY-MM-DD'); this.fetchProjectsAnalytics() },

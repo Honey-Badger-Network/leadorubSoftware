@@ -150,10 +150,10 @@
         <el-table-column label="Статистика по лидам" align="center">
           <el-table-column label="Всего" prop="countLeads" min-width="90" />
           <el-table-column label="Целевые (ОКК)" prop="countTargets" min-width="135" />
-          <el-table-column label="Created" prop="countCreated" min-width="105" />
-          <el-table-column label="Hold" prop="countHolds" min-width="85" />
-          <el-table-column label="Breaked" prop="countBreaked" min-width="95" />
-          <el-table-column label="Invalid" prop="countInvalid" min-width="90" />
+          <el-table-column label="В работе" prop="countCreated" min-width="105" />
+          <el-table-column label="Холд" prop="countHolds" min-width="85" />
+          <el-table-column label="Обрыв связи" prop="countBreaked" min-width="95" />
+          <el-table-column label="Нецелевой" prop="countInvalid" min-width="90" />
         </el-table-column>
 
         <el-table-column label="Конверсии статистика" align="center">
@@ -171,7 +171,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="Hold / целевые" min-width="135">
+          <el-table-column label="Холд / целевые" min-width="135">
             <template #default="{ row }">
               <el-tag :type="getTypeColorByPercent(row.conversion.targetHold)" round>
                 {{ row.conversion.targetHold || 0 }}%
@@ -210,10 +210,10 @@
 
         <el-table-column label="статистика по лидам" align="center">
           <el-table-column label="Получено лидов" prop="countLeads" min-width="125" />
-          <el-table-column label="Created" prop="countCreated" min-width="95" />
-          <el-table-column label="Hold" prop="countHold" min-width="85" />
-          <el-table-column label="Breaked" prop="countBreaked" min-width="95" />
-          <el-table-column label="Invalid" prop="countInvalid" min-width="90" />
+          <el-table-column label="В работе" prop="countCreated" min-width="95" />
+          <el-table-column label="Холд" prop="countHold" min-width="85" />
+          <el-table-column label="Обрыв связи" prop="countBreaked" min-width="95" />
+          <el-table-column label="Нецелевой" prop="countInvalid" min-width="90" />
         </el-table-column>
 
 
@@ -253,10 +253,10 @@ const SUMMARY_CARDS = [
   { key: 'countLeads', title: 'Лиды', icon: 'User', color: '#64748b' },
   { key: 'countTargets', title: 'Целевые (ОКК)', icon: 'Aim', color: '#10b981' },
   { key: 'countResidence', title: 'Передано брокерам', icon: 'Position', color: '#06b6d4' },
-  { key: 'countCreated', title: 'Created', icon: 'Position', color: '#8b5cf6' },
-  { key: 'countHold', title: 'Hold', icon: 'Coin', color: '#22c55e' },
-  { key: 'countBreaked', title: 'Breaked', icon: 'Warning', color: '#f59e0b' },
-  { key: 'countInvalid', title: 'Invalid', icon: 'CircleClose', color: '#ef4444' },
+  { key: 'countCreated', title: 'В работе', icon: 'Position', color: '#8b5cf6' },
+  { key: 'countHold', title: 'Холд', icon: 'Coin', color: '#22c55e' },
+  { key: 'countBreaked', title: 'Обрыв связи', icon: 'Warning', color: '#f59e0b' },
+  { key: 'countInvalid', title: 'Нецелевой', icon: 'CircleClose', color: '#ef4444' },
   { key: 'sumHold', title: 'Сумма холдов', icon: 'Wallet', color: '#0ea5e9' }
 ]
 
@@ -283,12 +283,12 @@ const CHART_CONFIGS = [
   {
     key: 'statuses',
     title: 'Итоги по статусам',
-    description: 'Created, Hold, Breaked и Invalid в разрезе каждого дня.',
+    description: 'В работе, Холд, Обрыв связи и Нецелевой в разрезе каждого дня.',
     series: [
-      { key: 'countCreated', label: 'Created', color: '#8b5cf6' },
-      { key: 'countHold', label: 'Hold', color: '#22c55e' },
-      { key: 'countBreaked', label: 'Breaked', color: '#f97316' },
-      { key: 'countInvalid', label: 'Invalid', color: '#ef4444' }
+      { key: 'countCreated', label: 'В работе', color: '#8b5cf6' },
+      { key: 'countHold', label: 'Холд', color: '#22c55e' },
+      { key: 'countBreaked', label: 'Обрыв связи', color: '#f97316' },
+      { key: 'countInvalid', label: 'Нецелевой', color: '#ef4444' }
     ]
   }
 ]
@@ -327,9 +327,9 @@ export default {
       summaryCards: SUMMARY_CARDS,
       chartConfigs: CHART_CONFIGS,
       brokerConversionColumns: [
-        { key: 'holdPercent', label: 'Hold %' },
-        { key: 'breakedPercent', label: 'Breaked %' },
-        { key: 'invalidPercent', label: 'Invalid %' }
+        { key: 'holdPercent', label: 'Холд %' },
+        { key: 'breakedPercent', label: 'Обрыв связи %' },
+        { key: 'invalidPercent', label: 'Нецелевой %' }
       ]
     }
   },

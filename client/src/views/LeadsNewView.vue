@@ -26,7 +26,7 @@
 
         <el-form-item>
             <el-select placeholder="статус резиденции" v-model="filter.statuses" filterable :multiple="true" style="width: 250px;">
-                <el-option v-for="item in statusList" :key="item" :label="item" :value="item"/>
+                <el-option v-for="item in statusList" :key="item" :label="statusLabel(item)" :value="item"/>
             </el-select>
         </el-form-item>
 
@@ -137,9 +137,9 @@
         <el-table-column label="Статус лида" :width="150">
             <template #default="{ row }">
                 <el-select v-if="rankName === 'admin'" v-model="row.residenceStatus" filterable>
-                    <el-option v-for="item in statusList" :key="item" :label="item" :value="item"/>
+                    <el-option v-for="item in statusList" :key="item" :label="statusLabel(item)" :value="item"/>
                 </el-select>
-                <el-tag v-else :type="getResidenceStatusType(row.residenceStatus)">{{ row.residenceStatus }}</el-tag>
+                <el-tag v-else :type="getResidenceStatusType(row.residenceStatus)">{{ statusLabel(row.residenceStatus) }}</el-tag>
             </template>
         </el-table-column>
         <el-table-column v-if="rankName === 'admin'" label="Проверено" :width="110">
@@ -217,9 +217,9 @@
 
                 <div style="margin-top: 10px;">
                     <el-select v-if="isModalOffersMode" v-model="offer.status">
-                        <el-option v-for="(status, index) in statusList" :value="status" :label="status"></el-option>
+                        <el-option v-for="(status, index) in statusList" :value="status" :label="statusLabel(status)"></el-option>
                     </el-select>
-                    <p v-else>статус: <el-tag :type="getResidenceStatusType(offer.status)">{{ offer.status }}</el-tag></p>
+                    <p v-else>статус: <el-tag :type="getResidenceStatusType(offer.status)">{{ statusLabel(offer.status) }}</el-tag></p>
                 </div>
 
                 <div v-if="isModalOffersMode" style="margin-top: 10px;">
@@ -256,6 +256,7 @@
 </style>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 
     import dayjs from 'dayjs';
     import axios from 'axios';
@@ -311,6 +312,7 @@
             }
         },
         methods: {
+            statusLabel,
             async fetchLeads() {
                 try {
                     const response = await this.$store.dispatch('getDataList', {

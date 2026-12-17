@@ -50,6 +50,7 @@
 </template>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 import { ElMessage } from 'element-plus'
 import { LEAD_GROUPS, TABLE_METRICS, buildLeadTables, loadReportLeads, offerLabel } from '@/utils/ropLeadTables'
 
@@ -76,7 +77,7 @@ export default {
     offerLabel,
     money(value) { return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 }).format(Number(value) || 0) },
     validOffers(row) { return Array.isArray(row.offersList) ? row.offersList.filter(offer => offer && typeof offer === 'object') : [] },
-    statusLabel(status) { return { hold: 'Холд', confirmed: 'Подтверждён', refused: 'Отказ', invalid: 'Нецелевой', breaked: 'Обрыв связи', created: 'В работе' }[status] || status || 'Не указан' },
+    statusLabel,
     statusType(status) { return { hold: 'success', confirmed: 'warning', refused: 'danger', invalid: 'danger', breaked: 'primary', created: 'info' }[status] || 'info' },
     async fetchLeads() {
       const id = ++this.requestId

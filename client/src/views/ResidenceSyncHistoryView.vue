@@ -56,7 +56,7 @@
           <div v-for="(offer, index) in selected[side.key]" :key="index">
             <el-space direction="vertical" alignment="start" :size="4">
               <el-text tag="b">{{ offer.offerName || 'Без названия' }}</el-text>
-              <el-space><el-text>{{ money(offer.price) }} ₽</el-text><el-tag :type="statusType(offer.status)">{{ offer.status }}</el-tag></el-space>
+              <el-space><el-text>{{ money(offer.price) }} ₽</el-text><el-tag :type="statusType(offer.status)">{{ statusLabel(offer.status) }}</el-tag></el-space>
               <el-text v-if="offer.broker" type="info">{{ offer.broker }}</el-text>
             </el-space>
             <el-divider v-if="index < selected[side.key].length - 1" />
@@ -68,6 +68,7 @@
 </template>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 import dayjs from 'dayjs'
 import isoWeek from 'dayjs/plugin/isoWeek'
 import { Top, Bottom, Check } from '@element-plus/icons-vue'
@@ -83,6 +84,7 @@ export default {
     }
   },
   methods: {
+    statusLabel,
     date(value) { return dayjs(value).format('DD.MM.YYYY') },
     money(value) { return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value || 0) },
     statusType(status) { return ({ breaked: 'primary', hold: 'success', confirmed: 'warning', invalid: 'danger', refused: 'danger', created: 'info' }[status] || 'info') },

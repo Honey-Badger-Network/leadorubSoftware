@@ -68,8 +68,8 @@ const FUNNEL_STAGES = [
   { key: 'countLeads', title: 'Лиды' },
   { key: 'countTargets', title: 'Целевые лиды' },
   { key: 'countResidence', title: 'Передано брокеру' },
-  { key: 'countCreated', title: 'Created' },
-  { key: 'countHold', title: 'Hold' }
+  { key: 'countCreated', title: 'В работе' },
+  { key: 'countHold', title: 'Холд' }
 ]
 
 const CONVERSION_STAGES = [
@@ -87,7 +87,7 @@ const CONVERSION_STAGES = [
   },
   {
     key: 'brokerToHold',
-    title: 'Передано брокеру → Hold',
+    title: 'Передано брокеру → Холд',
     numerator: 'countHold',
     denominator: 'countResidence'
   }

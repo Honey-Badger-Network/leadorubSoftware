@@ -21,7 +21,7 @@
         <el-input type="date" v-model="lte"></el-input>
 
         <el-select v-if="activeTab === 'leads'" style="margin-top:10px" v-model="selectedStatuses" multiple placeholder="Выбрать статус">
-          <el-option v-for="status in statusesArray" :label="status" :value="status" :key="status"></el-option>
+          <el-option v-for="status in statusesArray" :label="statusLabel(status)" :value="status" :key="status"></el-option>
         </el-select>
 
         <!-- <el-select v-if="activeTab === 'leads'" style="margin-top:10px" v-model="selectedUsers" multiple placeholder="Выбрать юзера">
@@ -109,7 +109,7 @@
               <el-table-column :width="160" prop="residenceStatus" label="Статус">
                 <template #default="{ row }">
                   <div class="custom" :style="{'background-color' : getTypeOfBadge(row.residenceStatus)}">
-                    {{ row.residenceStatus }}
+                    {{ statusLabel(row.residenceStatus) }}
                   </div>
                 </template>
               </el-table-column>
@@ -151,7 +151,7 @@
                 <el-table-column v-if="rankName === 'admin'" prop="price" label="Цена"></el-table-column>
                 <el-table-column prop="residenceStatus" label="статус">
                   <template #default="{ row }">
-                    <el-badge :value="row.residenceStatus" :type="getTypeOfBadge(row.residenceStatus)"></el-badge>
+                    <el-badge :value="statusLabel(row.residenceStatus)" :type="getTypeOfBadge(row.residenceStatus)"></el-badge>
                   </template>
                 </el-table-column>
                 <el-table-column prop="selfLeadName" label="сам перевел"></el-table-column>
@@ -214,7 +214,7 @@
                 
                 <el-form-item label="Статус резиденции">
                   <el-select v-model="item.status" placeholder="Выберите статус">
-                    <el-option v-for="(status, idx) in statusesArray" :key="idx" :label="status" :value="status" />
+                    <el-option v-for="(status, idx) in statusesArray" :key="idx" :label="statusLabel(status)" :value="status" />
                   </el-select>
                 </el-form-item>
               
@@ -273,7 +273,7 @@
         </el-form-item>
         <el-form-item label="резиденция" prop="residenceStatus">
           <el-select v-model="newLeadsObject.residenceStatus" placeholder="Выбрать статус">
-            <el-option v-for="status in statusesArray" :label="status" :value="status" :key="status"></el-option>
+            <el-option v-for="status in statusesArray" :label="statusLabel(status)" :value="status" :key="status"></el-option>
           </el-select>
         </el-form-item>
         <el-form-item label="Кол-во холдов" prop="countHold">
@@ -313,6 +313,7 @@
 </style>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
   import dayjs from 'dayjs'
   import axios from 'axios'
   import Pagination from '../components/Pagination.vue'
@@ -325,27 +326,27 @@
 
   const statusesObject = {
     'hold': {
-      label: 'Холд',
+      label: statusLabel('hold'),
       type: 'success'
     },
     'confirmed': {
-      label: 'Подтвержден',
+      label: statusLabel('confirmed'),
       type: 'warning'
     },
     'refused': {
-      label: 'Отказ',
+      label: statusLabel('refused'),
       type: 'danger'
     },
     'invalid': {
-      label: 'Нецелевой',
+      label: statusLabel('invalid'),
       type: 'danger'
     },
     'breaked': {
-      label: 'Обрыв связи',
+      label: statusLabel('breaked'),
       type: 'primary'
     },
     'created': {
-      label: 'Создан (не обработан)',
+      label: statusLabel('created'),
       type: 'info'
     }
   }
@@ -415,6 +416,7 @@
       }
     },
     methods: {
+      statusLabel,
       addNewOfferObject() {
         this.isShowLeadObjectToModal.offersList.push({
           offerName: 'ЖК альфа',

@@ -75,7 +75,7 @@
       </el-table>
       <el-divider />
       <el-space direction="vertical" alignment="start">
-        <el-text type="info">Холды в БД — сумма countHold выбранных лидов. В резиденции считаются все записи со статусами hold, confirmed или refused. Сумма холдов: price в БД и price.offer в резиденции. Если совпадений по телефону нет, в резиденции учитывается 0. Повторные телефоны не умножают записи резиденции.</el-text>
+        <el-text type="info">Холды в БД — сумма countHold выбранных лидов. В резиденции считаются все записи со статусами «Холд», «Подтверждён» или «Отказ». Сумма холдов: price в БД и price.offer в резиденции. Если совпадений по телефону нет, в резиденции учитывается 0. Повторные телефоны не умножают записи резиденции.</el-text>
         <el-text type="info">* Прирост от холдов = (сумма после × 0.6 − ЗП брокера после) − (сумма до × 0.6 − ЗП брокера до). ЗП брокера = floor(сумма холдов × 0.6 × 0.15), рассчитывается по каждому дню. Показана только разница; зарплата лидоруба и постоянные расходы не меняются.</el-text>
       </el-space>
     </el-card>
@@ -89,7 +89,7 @@
           <template #default="{ row }">
             <el-space direction="vertical" alignment="start" :size="4">
               <el-space wrap>
-                <el-tag v-for="status in row.fromStatuses" :key="status" :type="statusType(status)">{{ status }}</el-tag>
+                <el-tag v-for="status in row.fromStatuses" :key="status" :type="statusType(status)">{{ statusLabel(status) }}</el-tag>
               </el-space>
               <el-text>Холды: {{ row.before.countHold }} · {{ number(row.before.price) }} ₽</el-text>
             </el-space>
@@ -99,7 +99,7 @@
           <template #default="{ row }">
             <el-space direction="vertical" alignment="start" :size="4">
               <el-space wrap>
-                <el-tag v-for="status in row.toStatuses" :key="status" :type="statusType(status)">{{ status }}</el-tag>
+                <el-tag v-for="status in row.toStatuses" :key="status" :type="statusType(status)">{{ statusLabel(status) }}</el-tag>
                 <el-text v-if="!row.toStatuses.length" type="info">Нет записей</el-text>
               </el-space>
               <el-text>Холды: <el-text :type="row.after.countHold !== row.before.countHold ? 'success' : undefined">{{ row.after.countHold }}</el-text> · {{ number(row.after.price) }} ₽</el-text>
@@ -112,7 +112,7 @@
               <el-space v-for="(offer, index) in row.newOffers" :key="offer.id || index" wrap :size="6">
                 <el-tag type="success" effect="plain" size="small">Добавился</el-tag>
                 <el-text>{{ offer.offerName || 'Без названия' }} · {{ number(offer.offerPrice) }} ₽</el-text>
-                <el-tag :type="statusType(offer.status)" size="small">{{ offer.status }}</el-tag>
+                <el-tag :type="statusType(offer.status)" size="small">{{ statusLabel(offer.status) }}</el-tag>
               </el-space>
               <el-text v-if="!row.offers?.length" type="info">Нет офферов</el-text>
               <el-text v-else-if="!row.newOffers?.length" type="primary">Всё без изменений</el-text>
@@ -127,6 +127,7 @@
 </template>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 import dayjs from 'dayjs'
 import isoWeek from 'dayjs/plugin/isoWeek'
 dayjs.extend(isoWeek)
@@ -152,6 +153,7 @@ export default {
     sortedChanges() { return [...(this.report?.changes || [])].sort((a, b) => this.offerSortOrder(a) - this.offerSortOrder(b)) }
   },
   methods: {
+    statusLabel,
     offerSortOrder(row) { return row.newOffers?.length ? 0 : row.offers?.length ? 1 : 2 },
     number(value) { return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value || 0) },
     signed(value) { return (value >= 0 ? '+' : '') + this.number(value) },

@@ -38,7 +38,7 @@
           <el-option
             v-for="status in statusOptions"
             :key="status"
-            :label="status"
+            :label="statusLabel(status)"
             :value="status"
           />
         </el-select>
@@ -140,7 +140,7 @@
               :type="getTagTypeByStatus(status)"
               size="small"
             >
-              {{ status }}
+              {{ statusLabel(status) }}
             </el-tag>
           </el-space>
           <el-tag v-else type="info">Нет статусов</el-tag>
@@ -199,6 +199,7 @@
 </template>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 import dayjs from 'dayjs'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -248,6 +249,7 @@ export default {
     }
   },
   methods: {
+    statusLabel,
     async load() {
       if (!this.range || this.range.length !== 2) return
 
@@ -420,7 +422,7 @@ export default {
           (row.audioArray || []).join(', '),
           (row.projectName || []).join(', '),
           (row.leadorub || []).join(', '),
-          (row.leadStatuses || []).join(', ')
+          (row.leadStatuses || []).map(statusLabel).join(', ')
         ])
         const table = [headers, ...body].map(cells => `
           <tr>${cells.map(cell => `<td>${this.escapeCell(cell)}</td>`).join('')}</tr>

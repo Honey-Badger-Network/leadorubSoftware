@@ -107,11 +107,11 @@
             <template #default="{ row }">
               <div style="display: flex; align-items: center;">
                 <div v-if="!row.isEditResidence" class="custom-div" :style="{ 'background-color' : getTypeOfBadge(row.residenceStatus), flex: 1 }">
-                  {{ row.residenceStatus }}
+                  {{ statusLabel(row.residenceStatus) }}
                 </div>
                 
                 <el-select v-if="row.isEditResidence" v-model="row.residenceStatus" style="flex: 1;">
-                  <el-option v-for="(status, idx) in allStatuses" :key="idx" :label="status" :value="status" />
+                  <el-option v-for="(status, idx) in allStatuses" :key="idx" :label="statusLabel(status)" :value="status" />
                 </el-select>
                 
                 <el-button :type="row.isEditResidence ? 'success' : 'warning'" plain @click="row.isEditResidence = !row.isEditResidence" style="flex-shrink: 0;">
@@ -219,7 +219,7 @@
     
             <el-form-item label="Статус резиденции" prop="residenceStatus">
                 <el-select v-model="isEditedLeadObject.residenceStatus" placeholder="Выберите статус">
-                    <el-option v-for="(status, idx) in allStatuses" :key="idx" :label="status" :value="status" />
+                    <el-option v-for="(status, idx) in allStatuses" :key="idx" :label="statusLabel(status)" :value="status" />
                 </el-select>
             </el-form-item>
     
@@ -273,6 +273,7 @@
 </style>
 
 <script>
+import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 
     import { ElButton, ElSlider } from 'element-plus'
     import { VideoPlay, VideoPause, Edit, Check, Close } from '@element-plus/icons-vue'
@@ -321,6 +322,7 @@
         }
     },
     methods: {
+        statusLabel,
         async fetchLeads() {
             const response = await this.$store.dispatch('getDataList', {
                 col: 'api/leads/get',

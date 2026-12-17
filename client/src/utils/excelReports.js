@@ -103,22 +103,22 @@ export function ropReportSheets({ cardsData, lidorubsData, brokersData, dailyDyn
   const table = (name, columns, data) => ({ name, headers: columns.map(([, label]) => label),
     rows: data.map(row => columns.map(([key], index) => index === 0 ? (valueAt(row, key) || (key === 'broker' ? 'Не передано брокеру' : '')) : number(valueAt(row, key)))) })
   const calls = [['countCalls', 'Звонки'], ['countMissedCalls', 'Пропущенные'], ['countCallsWithMan', 'Разговоры с человеком'], ['countCallsResultReCall', 'Перезвонить']]
-  const statuses = [['countCreated', 'Created'], ['countBreaked', 'Breaked'], ['countInvalid', 'Invalid']]
+  const statuses = [['countCreated', 'В работе'], ['countBreaked', 'Обрыв связи'], ['countInvalid', 'Нецелевой']]
   const percent = (data, numerator, denominator) => number(data?.[denominator]) > 0 ? Math.round(number(data?.[numerator]) / number(data[denominator]) * 1000) / 10 : 0
   return [
     { name: 'Сводка', headers: ['Метрика', 'Значение', 'Предыдущий период', 'Изменение, %'],
       rows: metrics.map(([key, title]) => [title, number(cardsData[key]), number(cardsData.prevValues?.[key]), number(cardsData.percent?.[`${key}Percent`])]) },
     { name: 'Конверсии', headers: ['Метрика', 'Значение, %', 'Предыдущий период, %', 'Изменение, п.п.'],
-      rows: [['Лид → целевой', 'countTargets', 'countLeads'], ['Целевой → передано брокеру', 'countResidence', 'countTargets'], ['Передано брокеру → Hold', 'countHold', 'countResidence']].map(([title, numerator, denominator]) => {
+      rows: [['Лид → целевой', 'countTargets', 'countLeads'], ['Целевой → передано брокеру', 'countResidence', 'countTargets'], ['Передано брокеру → Холд', 'countHold', 'countResidence']].map(([title, numerator, denominator]) => {
         const current = percent(cardsData, numerator, denominator)
         const previous = percent(cardsData.prevValues, numerator, denominator)
         return [title, current, previous, Math.round((current - previous) * 10) / 10]
       }) },
-    table('Динамика по дням', [['date', 'Дата'], ...calls.filter(([key]) => key !== 'countMissedCalls'), ['countLeads', 'Лиды'], ['countTargets', 'Целевые'], ['countHold', 'Hold'], ...statuses], dailyDynamics),
-    table('Сотрудники', [['name', 'Сотрудник'], ...calls, ['countLeads', 'Лиды'], ['countTargets', 'Целевые'], ['countHolds', 'Hold'], ...statuses,
-      ['conversion.callLead', 'Лид / звонки, %'], ['conversion.leadTarget', 'Целевой / лиды, %'], ['conversion.targetHold', 'Hold / целевые, %'],
+    table('Динамика по дням', [['date', 'Дата'], ...calls.filter(([key]) => key !== 'countMissedCalls'), ['countLeads', 'Лиды'], ['countTargets', 'Целевые'], ['countHold', 'Холд'], ...statuses], dailyDynamics),
+    table('Сотрудники', [['name', 'Сотрудник'], ...calls, ['countLeads', 'Лиды'], ['countTargets', 'Целевые'], ['countHolds', 'Холд'], ...statuses,
+      ['conversion.callLead', 'Лид / звонки, %'], ['conversion.leadTarget', 'Целевой / лиды, %'], ['conversion.targetHold', 'Холд / целевые, %'],
       ['sumHold', 'Сумма холдов, ₽'], ['salary', 'Зарплата, ₽'], ['clear', 'Чистая, ₽']], lidorubsData),
-    table('Брокеры', [['broker', 'Брокер'], ['countLeads', 'Получено лидов'], ['countHold', 'Hold'], ...statuses,
-      ['conversion.holdPercent', 'Hold, %'], ['conversion.breakedPercent', 'Breaked, %'], ['conversion.invalidPercent', 'Invalid, %'], ['sumHold', 'Сумма холдов, ₽']], brokersData)
+    table('Брокеры', [['broker', 'Брокер'], ['countLeads', 'Получено лидов'], ['countHold', 'Холд'], ...statuses,
+      ['conversion.holdPercent', 'Холд, %'], ['conversion.breakedPercent', 'Обрыв связи, %'], ['conversion.invalidPercent', 'Нецелевой, %'], ['sumHold', 'Сумма холдов, ₽']], brokersData)
   ]
 }
