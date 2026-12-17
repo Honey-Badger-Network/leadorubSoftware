@@ -273,9 +273,17 @@ router.post('/api/leads/create', async (req, res) => {
 
         const { leadObject } = req.body
 
+        if (!leadObject || typeof leadObject.userName !== 'string' || !leadObject.userName.trim()) {
+            return res.status(400).json({ msg: 'Выберите сотрудника для ручного лида' })
+        }
+
         const userId = await getUserIdByName(leadObject.userName)
 
-        const infoByUniqueLead = await getInfoLeadIsUnique(leadObject.phone, leadObject.date, leadObject.date)
+        if (!userId) {
+            return res.status(400).json({ msg: 'Выбранный сотрудник не найден. Обновите список сотрудников и выберите его заново.' })
+        }
+
+        const infoByUniqueLead = await getInfoLeadIsUnique(leadObject.phone, leadObject.date, leadObject.date, userId.name)
 
         if (infoByUniqueLead) {
             leadObject.isUniquePhone = infoByUniqueLead.isUniquePhone
@@ -285,7 +293,7 @@ router.post('/api/leads/create', async (req, res) => {
             leadObject.lastPhoneCalled = 'first'
         }
 
-        let isUniqueOtherInfo = getDistintBetweenUnUniqueLeads(leadObject)
+        let isUniqueOtherInfo = getDistintBetweenUnUniqueLeads(leadObject, userId)
 
         if (isUniqueOtherInfo) {
             leadObject.uniqueState = isUniqueOtherInfo.dateState
