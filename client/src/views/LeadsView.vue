@@ -67,7 +67,7 @@
                 </template>
               </el-table-column>
               <el-table-column :width="160" prop="userName" label="Имя"></el-table-column>
-              <el-table-column v-if="rankName === 'admin'" :width="150" prop="leadProject" label="База">
+              <el-table-column v-if="rankName === 'admin'" :width="220" prop="leadProject" label="База">
                 <template #default="{ row }">
                   <el-tag v-if="row.leadProject" type="primary" effect="plain">{{ row.leadProject }}</el-tag>
                   <el-text v-else type="info">Не указана</el-text>
@@ -75,7 +75,7 @@
               </el-table-column>
               <el-table-column :width="110" prop="statusOKK" label="Статус ОКК">
                 <template #default="{ row }">
-                  <el-tag :type="row.statusOKK ? 'success' : 'info'" round>
+                  <el-tag :type="row.statusOKK ? 'success' : 'danger'" round>
                     {{ row.statusOKK ? 'Целевой' : 'Нецелевой' }}
                   </el-tag>
                 </template>
@@ -106,11 +106,11 @@
               <el-table-column :width="150" prop="leadSalaryPrice" label="Цена лида"></el-table-column>
 
               <el-table-column :width="160" prop="broker" label="Брокер"></el-table-column>
-              <el-table-column :width="160" prop="residenceStatus" label="Статус">
+              <el-table-column :width="250" prop="residenceStatus" label="Статус">
                 <template #default="{ row }">
-                  <div class="custom" :style="{'background-color' : getTypeOfBadge(row.residenceStatus)}">
+                  <el-tag :type="getTypeOfBadge(row.residenceStatus)" effect="dark">
                     {{ statusLabel(row.residenceStatus) }}
-                  </div>
+                  </el-tag>
                 </template>
               </el-table-column>
               <el-table-column :width="160" v-if="rankName === 'admin'" prop="price" label="Цена"></el-table-column>
@@ -583,23 +583,19 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
         this.usersArray = response.data
       },
       getTypeOfBadge(status) {
-        let type
-
         if (status === 'hold') {
-          type = 'rgb(44, 157, 44)'
-        } else if (status === 'created') {
-          type = 'rgb(158, 158, 158)'
-        } else if (status === 'invalid') {
-          type = 'rgb(248, 104, 188)'
-          } else if (status === 'breaked') {
-          type = 'rgb(104, 200, 248)'
+          return 'success'
         } else if (status === 'confirmed') {
-          type = 'rgb(253, 191, 76)'
+          return 'warning'
         } else if (status === 'refused') {
-          type = 'rgb(190, 116, 247)'
+          return 'danger'
+        } else if (status === 'invalid') {
+          return 'danger'
+        } else if (status === 'breaked') {
+          return 'primary'
+        } else if (status === 'created') {
+          return 'info'
         }
-
-        return type
       },
       getOfferStatus(status) {
         return statusesObject[status] || { label: status || 'Не указан', type: 'info' }
