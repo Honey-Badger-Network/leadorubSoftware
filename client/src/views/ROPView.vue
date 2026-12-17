@@ -82,6 +82,8 @@
 
     <AnalyticsFunnel v-if="cardsData" :metrics="cardsData" v-loading="isLoading" />
 
+    <RopLeadOutcomes :period="dateRange" />
+
     <section class="dynamics-section" v-loading="isLoading">
       <div class="section-heading section-heading--outside">
         <div>
@@ -239,6 +241,7 @@ import { Histogram } from '@element-plus/icons-vue'
 import AnalyticsFunnel from '@/components/AnalyticsFunnel.vue'
 import DailyBarChart from '@/components/DailyBarChart.vue'
 import RopCard from '@/components/RopCard.vue'
+import RopLeadOutcomes from '@/components/RopLeadOutcomes.vue'
 
 dayjs.locale('ru')
 
@@ -294,6 +297,7 @@ export default {
   name: 'ROPView',
   components: {
     AnalyticsFunnel,
+    RopLeadOutcomes,
     DailyBarChart,
     Histogram,
     RopCard
