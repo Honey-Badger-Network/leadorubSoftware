@@ -317,7 +317,6 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
   import dayjs from 'dayjs'
   import axios from 'axios'
   import Pagination from '../components/Pagination.vue'
-  import { restrictedUsers } from '../config/restrictedUsers.js'
 
   import FormItemSelect from '../components/FormItemSelect.vue'
   import { ElMessage } from 'element-plus';
@@ -534,10 +533,7 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
           params: params
         })
   
-        const currentUser = this.$store.getters['getUserObject']
-        this.leadsTableData = currentUser?.rankName === 'admin'
-          ? response.leads
-          : response.leads.filter(lead => !restrictedUsers.includes(lead.userName) || currentUser?.name === lead.userName)
+        this.leadsTableData = response.leads
         this.updateCurrentData(1, this.rowsInPage)
       },
       async fetchAllUsers() {

@@ -216,7 +216,6 @@
     import { downloadReport, salaryReportSheets } from '@/utils/excelReports'
     import { ElMessage } from 'element-plus'
     import dayjs from 'dayjs'
-  import { restrictedUsers } from '../config/restrictedUsers.js'
     import axios from 'axios'
     import SalaryFinanceDialog from '../components/SalaryFinanceDialog.vue'
     import 'dayjs/locale/ru'
@@ -305,10 +304,7 @@
                         params: period
                     })
                     if (requestId !== this.requestId) return
-                    const currentUser = this.$store.getters['getUserObject']
-                    this.salaryTableData = currentUser?.rankName === 'admin'
-                        ? response.data
-                        : response.data.filter(user => !restrictedUsers.includes(user.name) || currentUser?.name === user.name)
+                    this.salaryTableData = response.data
                     this.loadedPeriod = period
                     await this.getBestLidorub()
                 } catch {
