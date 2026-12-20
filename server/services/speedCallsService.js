@@ -164,6 +164,49 @@ async function getSummaryUsersCalls(gte, lte) {
     }
 }
 
+async function getSpeedCallsDataLeads(gte, lte) {
+    try {
+        const accessToken = await getSpeedCallsToken()
+
+        const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/leads`, {
+            params: {
+                from: dayjs(gte).format('YYYY-MM-DD'),
+                to: dayjs(lte).format('YYYY-MM-DD')
+            },
+            headers: {
+                Authorization: `Bearer ${accessToken}`
+            }
+        })
+
+        return response.data
+    } catch (e) {
+        console.log(e.message)
+        return []
+    }
+}
+
+async function getSpeedCallsDataProjects(gte, lte, project) {
+    try {
+        const accessToken = await getSpeedCallsToken()
+
+        const response = await axios.get(`${speedCallsBaseUrl}/integrations/v1/projects`, {
+            params: {
+                from: dayjs(gte).format('YYYY-MM-DD'),
+                to: dayjs(lte).format('YYYY-MM-DD'),
+                groupBy: project
+            },
+            headers: {
+                Authorization: `Bearer ${accessToken}`
+            }
+        })
+
+        return response.data
+    } catch (e) {
+        console.log(e.message)
+        return []
+    }
+}
+
 module.exports = {
     getSpeedCallsToken,
     requestSpeedCallsToken,
@@ -171,5 +214,7 @@ module.exports = {
     upsertTokenSpeedCallsToDB,
     getEmployes,
     geteUsersCalls,
-    getSummaryUsersCalls
+    getSummaryUsersCalls,
+    getSpeedCallsDataLeads,
+    getSpeedCallsDataProjects
 }
