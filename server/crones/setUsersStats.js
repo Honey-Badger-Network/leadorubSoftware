@@ -9,6 +9,7 @@ const usersModel = require('../models/usersModel.js')
 const { calculateFinanceParts } = require('../services/financeClearService.js')
 
 const { getSkorozvonCalls, getSkorozvonCallsFromProfile, getDifferenceByCalls } = require('../services/skorozvonService.js')
+const { geteUsersCalls } = require('../services/speedCallsService.js')
 const { getLeadsToDate, aggregateUsersLeads, calculateClearByUser } = require('../services/leadsService.js')
 const { calculateSalaryLeadorub, calculateSalaryHoldorub, calculateBonusToTargetsLeadorub, calculateBonusToClearPrice } = require('../services/salaryService.js')
 const { getAllUsers, getUserIdByName, upserUsersStatsToDB } = require('../services/usersService.js')
@@ -16,6 +17,9 @@ const { getAllUsers, getUserIdByName, upserUsersStatsToDB } = require('../servic
 async function setUsersStatsToDB(gte, lte) {
     
     const usersCalls = await getSkorozvonCalls(gte, lte)
+
+    // Пока только получаем SpeedCalls; расчёт продолжает использовать usersCalls из Скорозвона.
+    await geteUsersCalls(gte, lte)
 
     console.log(usersCalls, 'usersCalls usersCalls usersCalls')
     

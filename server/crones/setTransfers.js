@@ -8,6 +8,7 @@ const leadsModel = require('../models/leadsModel.js')
 const usersModel = require('../models/usersModel.js')
 
 const { getSkorozvonToken, getLeadsToOneDay, getLeadTimeline, getLeadAudioUrls } = require('../services/skorozvonService.js')
+const { getSpeedCallsDataLeads } = require('../services/speedCallsService.js')
 const { getResidenceLeads, getLeadsOnePhone, defaineSelfLead, findAllCallsInResidence } = require('../services/residenceService.js')
 const { getAllUsers, getUserIdByName } = require('../services/usersService.js')
 const { upsertNewLeadsData, getInfoLeadIsUnique, getDistintBetweenUnUniqueLeads } = require('../services/leadsService.js')
@@ -34,6 +35,9 @@ function foundCallByLeadPhone(phone, callsArr) {
 async function setTransfersToDB(gte, lte) {
     try {
       const leadsToDate = await getLeadsToOneDay(gte, lte);
+
+      // Пока только получаем SpeedCalls; сохраняем по-прежнему лиды из Скорозвона.
+      await getSpeedCallsDataLeads(gte, lte)
 
       console.log('started transfers cron')
   

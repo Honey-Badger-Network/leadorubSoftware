@@ -30,6 +30,7 @@ test('cron calculates and persists numeric financeClear through usersService', a
         ...common, '../models/leadsModel.js': {}, '../models/usersModel.js': users,
         '../services/financeClearService.js': finance,
         '../services/usersService.js': persistence,
+        '../services/speedCallsService.js': { geteUsersCalls: async () => [] },
         '../services/skorozvonService.js': { getSkorozvonCalls: async () => [
             { name: 'Operator', email: 'one', countCalls: 200, totalMinutesOnLine: 100 }
         ] },

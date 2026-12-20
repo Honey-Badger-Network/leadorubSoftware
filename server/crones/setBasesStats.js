@@ -1,6 +1,7 @@
 const dayjs = require('dayjs')
 const cron = require('node-cron')
 const analytics = require('../services/baseAnalyticsService')
+const { getSpeedCallsDataProjects } = require('../services/speedCallsService.js')
 let task
 
 function setBasesStatsCrone() {
@@ -11,6 +12,8 @@ function setBasesStatsCrone() {
         const yesterday = dayjs(today).subtract(1, 'day').format('YYYY-MM-DD')
         try {
             const results = await analytics.sync(yesterday, today)
+            // Пока только получаем SpeedCalls; статистика сохраняется текущим источником.
+            await getSpeedCallsDataProjects(yesterday, today, 'project')
             for (const result of results) {
                 const message = `[Аналитика баз] ${result.date}: ${result.status}; без базы: ${result.unresolvedCalls || 0}`
                 if (result.error) console.error(message, result.error)
