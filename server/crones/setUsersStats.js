@@ -19,9 +19,10 @@ async function setUsersStatsToDB(gte, lte) {
     const usersCalls = await getSkorozvonCalls(gte, lte)
 
     // Пока только получаем SpeedCalls; расчёт продолжает использовать usersCalls из Скорозвона.
-    await geteUsersCalls(gte, lte)
+    let speedCallsData = await geteUsersCalls(gte, lte)
 
-    console.log(usersCalls, 'usersCalls usersCalls usersCalls')
+    console.log(speedCallsData, 'speedCallsData speedCallsData speedCallsData')
+    // console.log(usersCalls, 'usersCalls usersCalls usersCalls')
     
     const usersCallsWithoutZeroCalls = usersCalls.filter((callUser) => {
         return callUser.countCalls > 0

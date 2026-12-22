@@ -158,6 +158,7 @@ async function getSummaryUsersCalls(gte, lte) {
                 Authorization: `Bearer ${accessToken}`
             }
         })
+        return response.data
     } catch (e) {
         console.log(e.message)
         return []
