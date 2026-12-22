@@ -1,23 +1,34 @@
 <template>
   <el-dialog :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)"
-    :title="`Правила расчёта · ${user?.name || ''}`" width="min(860px, 94vw)" destroy-on-close>
+    :title="`Правила расчёта · ${user?.name || ''}`" width="1120px" style="max-width: 94vw" destroy-on-close class="salary-finance-dialog">
     <el-card shadow="never" class="finance-formula">
-      <el-text class="finance-formula__label" type="info">Формула financeClear</el-text>
+      <el-text class="finance-formula__label" type="info">Формула расчёта чистой</el-text>
       <el-text class="finance-formula__text">Сумма Свят − налог − минуты − звонки − РОП − база − брокер − бонус брокера − зарплата лидоруба</el-text>
     </el-card>
     <div class="finance-expression">
-      <template v-for="(item, index) in compactItems" :key="item.key">
-        <el-text v-if="index" class="finance-sign">−</el-text>
-        <el-card shadow="never" class="finance-chip">
-          <div class="finance-chip__head">{{ item.title }}</div>
-          <div class="finance-chip__value">{{ item.value }}</div>
+      <div class="calc-row calc-row--first">
+        <template v-for="(item, index) in compactItems.slice(0, 5)" :key="item.key">
+          <el-card shadow="never" class="calc-card">
+            <div class="calc-card__label">{{ item.title }}</div>
+            <div class="calc-card__value">{{ item.value }}</div>
+          </el-card>
+          <span v-if="index < 4" class="calc-op">−</span>
+        </template>
+      </div>
+      <div class="calc-row calc-row--second">
+        <template v-for="item in compactItems.slice(5)" :key="item.key">
+          <span class="calc-op">−</span>
+          <el-card shadow="never" class="calc-card">
+            <div class="calc-card__label">{{ item.title }}</div>
+            <div class="calc-card__value">{{ item.value }}</div>
+          </el-card>
+        </template>
+        <span class="calc-op">=</span>
+        <el-card shadow="never" class="calc-card calc-card--total" :class="user?.financeClear < 0 ? 'calc-card--negative' : 'calc-card--positive'">
+          <div class="calc-card__label">Чистая</div>
+          <div class="calc-card__value">{{ format(user?.financeClear) }} ₽</div>
         </el-card>
-      </template>
-      <el-text class="finance-sign">=</el-text>
-      <el-card shadow="never" class="finance-chip finance-chip--result">
-        <div class="finance-chip__head">financeClear</div>
-        <div class="finance-chip__value" :class="user?.financeClear >= 0 ? 'finance-chip__value--positive' : 'finance-chip__value--negative'">{{ format(user?.financeClear) }} ₽</div>
-      </el-card>
+      </div>
     </div>
   </el-dialog>
 </template>
@@ -25,14 +36,18 @@
 <style scoped>
 .finance-expression {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 20px;
+  margin-top: 14px;
 }
 
+.calc-row { display:grid; align-items:stretch; gap:6px; width:100%; }
+.calc-row--first { grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr); margin-bottom:8px; }
+.calc-row--second { grid-template-columns:16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr) 16px minmax(0,1fr); }
+
 .finance-formula {
-  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
   background: var(--el-fill-color-light);
 }
 
@@ -55,51 +70,57 @@
   line-height: 1.5;
 }
 
-.finance-sign {
-  font-size: 20px;
-  color: var(--el-text-color-secondary);
+.calc-op {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:16px;
+  height:16px;
+  align-self:center;
+  border-radius:4px;
+  color:var(--el-text-color-primary);
+  background:var(--el-fill-color-darker);
+  font-size:12px;
+  font-weight:700;
+  line-height:1;
 }
 
-.finance-chip {
-  min-width: 122px;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--el-bg-color-overlay);
+.calc-card {
+  flex:1;
+  min-width:0;
+  box-sizing:border-box;
+  padding:8px 12px;
+  border:1px solid var(--el-border-color-lighter);
+  border-radius:8px;
+  background:var(--el-fill-color-light);
 }
 
-.finance-chip :deep(.el-card__body) {
-  padding: 0;
+.calc-card :deep(.el-card__body) { padding:0; }
+.calc-card__label { overflow:hidden; margin-bottom:4px; color:var(--el-text-color-secondary); font-size:11px; line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
+.calc-card__value { overflow:hidden; color:var(--el-text-color-primary); font-size:14px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+.calc-card--total.calc-card--negative { border:1.5px solid var(--el-color-danger-light-5); background:var(--el-color-danger-light-9); }
+.calc-card--total.calc-card--negative .calc-card__value { color:var(--el-color-danger); }
+.calc-card--total.calc-card--positive { border:1.5px solid var(--el-color-success-light-5); background:var(--el-color-success-light-9); }
+.calc-card--total.calc-card--positive .calc-card__value { color:var(--el-color-success); }
+
+@media (max-width: 760px) {
+  .calc-row--first, .calc-row--second { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .calc-op { display:none; }
+  .calc-card--total { grid-column:span 2; }
 }
 
-.finance-chip__head {
-  padding: 8px 12px;
-  color: #fff;
-  background: #7c3aed;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
+.salary-finance-dialog :deep(.el-dialog__header) {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
 
-.finance-chip__value {
-  padding: 12px;
-  color: var(--el-text-color-primary);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.finance-chip__value--positive {
-  color: var(--el-color-success);
-}
-
-.finance-chip__value--negative {
-  color: var(--el-color-danger);
-}
-
-.finance-chip--result {
-  border-color: #7c3aed;
-}
+.salary-finance-dialog :deep(.el-dialog__headerbtn) { top: 0; height: 56px; }
+.salary-finance-dialog :deep(.el-dialog__body) { padding: 18px 24px; }
+.salary-finance-dialog :deep(.el-dialog__header) { justify-content:space-between; margin-right:0; }
+.salary-finance-dialog :deep(.el-dialog__headerbtn) { top:0; height:56px; }
 </style>
 
 <script>

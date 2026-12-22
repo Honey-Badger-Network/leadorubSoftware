@@ -2,49 +2,38 @@
     <PageHeader
         eyebrow="Контроль качества"
         title="ОКК"
-        description="Проверка звонков, статусов и качества обработки каждого лида."
-    />
-
-    <PagePanel
-        eyebrow="Параметры"
-        title="Период проверки"
-        description="Выберите дату и загрузите лиды для контроля качества."
+        class="okk-header"
     >
-    <el-form class="page-filter-panel" inline>
-        <el-form-item label="Начало">
-          <el-input v-model="gte" type="date" style="width: 200px"/>
-        </el-form-item>
-        <el-form-item>
-            <el-button type="success" plain @click="fetchLeads">Применить</el-button>
-        </el-form-item>
-    </el-form>
+      <template #actions><el-button class="okk-neutral" @click="isManualeShow = true"><el-icon><QuestionFilled /></el-icon><span>Открыть памятку</span></el-button></template>
+    </PageHeader>
 
-    <!-- <p>При обновление сохранении данных лидов ставьте флажок к колонке "Проверен" тем лидам которые проверил иначе они перезапишутся и статус вернется к нецелевой неважно целевой он или нет</p> -->
-
-    <div class="page-action-row page-action-row--bottom">
-        <el-button plain type="warning" @click="isManualeShow = true">Открыть памятку</el-button>
-    </div>
-
-    <p class="page-note">При изменении статуса ОКК за прошлые даты зарплатная обновится автоматически. Ответ сервера может занять немного больше времени.</p>
+    <PagePanel class="okk-filter-panel" compact>
+      <div class="okk-filter-row">
+        <el-date-picker v-model="gte" type="date" placeholder="Начало" format="DD.MM.YYYY" value-format="YYYY-MM-DD" class="okk-date" />
+        <div class="okk-presets">
+          <el-button :class="{ active: activePreset === 'today' }" @click="setPreset('today')">Сегодня</el-button>
+          <el-button :class="{ active: activePreset === 'yesterday' }" @click="setPreset('yesterday')">Вчера</el-button>
+        </div>
+        <el-button class="okk-primary" @click="fetchLeads">Применить</el-button>
+      </div>
+      <p class="okk-note">При изменении статуса ОКК за прошлые даты зарплатная обновится автоматически. Ответ сервера может занять немного больше времени.</p>
     </PagePanel>
 
-    <PagePanel
-        eyebrow="Проверка"
+    <PagePanel :class="{ 'has-audio-player': currentAudioUrl && !showModalToAudio }"
         title="Лиды на контроле"
-        description="Прослушивайте записи и фиксируйте результат проверки."
+        class="okk-table-panel"
     >
       <template #actions>
-        <el-button type="success" @click="saveLeadsData">Сохранить данные</el-button>
+        <el-button class="okk-primary" @click="saveLeadsData">Сохранить данные</el-button>
       </template>
     <el-table
         :data="tableData"
         :default-sort="{ prop: 'time', order: 'ascending' }"
         style="width: 100%"
     >
-        <el-table-column :width="110" prop="date" label="Дата" sortable></el-table-column>
-        <el-table-column :width="100" prop="time" label="Время" sortable :sort-method="sortByTime">
+        <el-table-column fixed="left" :width="150" label="Дата и время" sortable :sort-method="sortByTime">
             <template #default="{ row }">
-                <span class="lead-time">{{ formatLeadTime(row.time) }}</span>
+                <div class="okk-datetime"><strong>{{ row.date }}</strong><span>{{ formatLeadTime(row.time) }}</span></div>
             </template>
         </el-table-column>
         <el-table-column :width="120" prop="phone" label="Телефон"></el-table-column>
@@ -58,7 +47,7 @@
         <el-table-column :width="100" label="Запись">
             <template #default="{ row }">
                 <div class="buttons-container">
-                    <el-button v-for="(audio, index) in row.audioArray.slice(0, 1)" :key="index"  class="audio-button" circle plain type="primary" @click="playAudio(audio)">
+                    <el-button v-for="(audio, index) in row.audioArray.slice(0, 1)" :key="index"  class="audio-button" circle plain type="primary" @click="playAudio(audio, index, row.phone)">
                         <el-icon>
                             <VideoPlay></VideoPlay>
                         </el-icon>
@@ -68,7 +57,7 @@
             </template>
         </el-table-column>
 
-        <el-table-column :width="140" label="Уникальный ?">
+        <el-table-column :width="140" label="Уникальность">
             <template #default="{ row }">
                 <el-tag :type="row.isUniquePhone ? 'success' : 'danger'" round>
                     {{ row.isUniquePhone ? 'Уникальный' : 'Повтор' }}
@@ -91,12 +80,10 @@
             </template>
         </el-table-column>
         
-        <el-table-column :width="100" label="Коммент">
+        <el-table-column :width="130" label="Комментарий">
             <template #default="{ row }">
-                <el-button @click="openModalToComment(row)">+</el-button>
-                <el-tooltip popper-class="comment-tooltip" v-if="row.commentOKK" :width="100" effect="light" :content="row.commentOKK" placement="top">
-                    ...
-                </el-tooltip>
+                <el-tooltip v-if="row.commentOKK" :content="row.commentOKK" placement="top" :show-after="250"><el-button @click="openModalToComment(row)">{{ row.commentOKK ? 'Изменить' : '+' }}</el-button></el-tooltip>
+                <el-button v-else @click="openModalToComment(row)">Добавить</el-button>
             </template>
         </el-table-column>
 
@@ -106,20 +93,12 @@
         <el-table-column prop="residenceStatus" :width="200" label="Статус">
             <template #default="{ row }">
               <div style="display: flex; align-items: center;">
-                <div v-if="!row.isEditResidence" class="custom-div" :style="{ 'background-color' : getTypeOfBadge(row.residenceStatus), flex: 1 }">
-                  {{ statusLabel(row.residenceStatus) }}
-                </div>
-                
-                <el-select v-if="row.isEditResidence" v-model="row.residenceStatus" style="flex: 1;">
-                  <el-option v-for="(status, idx) in allStatuses" :key="idx" :label="statusLabel(status)" :value="status" />
+                <el-select v-model="row.residenceStatus" class="residence-status-select">
+                  <template #label="{ label, value }"><span :class="`status-option--${getTypeOfBadge(value)}`">{{ label }}</span></template>
+                  <el-option v-for="status in allStatuses" :key="status" :label="statusLabel(status)" :value="status">
+                    <span :class="`status-option--${getTypeOfBadge(status)}`">{{ statusLabel(status) }}</span>
+                  </el-option>
                 </el-select>
-                
-                <el-button :type="row.isEditResidence ? 'success' : 'warning'" plain @click="row.isEditResidence = !row.isEditResidence" style="flex-shrink: 0;">
-                    <el-icon>
-                        <Check v-if="row.isEditResidence"></Check>
-                        <Edit v-if="!row.isEditResidence"></Edit>
-                    </el-icon>
-                </el-button>
 
               </div>
             </template>
@@ -131,7 +110,7 @@
             </template>
         </el-table-column>
 
-        <el-table-column :width="140" label="Изменить">
+        <el-table-column :width="90" label="Изменить">
             <template #default="{ row }">
                 <el-button circle plain type="primary" @click="openEditModal(row)">
                     <el-icon>
@@ -147,76 +126,61 @@
         <p>Идет загрузка Аудио</p>
     </div>
 
-    <div v-if="currentAudioUrl && !showModalToAudio" style="margin-top: 20px; padding: 10px; border: 1px solid #dcdfe6; border-radius: 8px; display: flex; align-items: center; gap: 20px;">
-        <el-button :disabled="isAudioLoading" @click="togglePlay" type="primary" icon>
-            <el-icon>
-                <component :is="isPlaying ? 'VideoPlay' : 'VideoPause'" />
-            </el-icon>
-        </el-button>
-        <el-slider :disabled="isAudioLoading" v-model="progress" :max="duration" @change="seek" style="flex: 1;" tooltip="hover" tooltip-format="{value}s"></el-slider>
-        <span>{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+    <div v-if="currentAudioUrl && !showModalToAudio" class="okk-sticky-player">
+        <div class="player-track-info"><strong>{{ currentLeadPhone || 'Запись звонка' }}</strong><span>Запись №{{ activeAudioIndex + 1 || 1 }}<template v-if="allLeadAudioArray?.length"> из {{ allLeadAudioArray.length }}</template></span></div>
+        <div class="player-controls"><el-button circle class="player-control" aria-label="Назад на 5 секунд" @click="skipAudio(-5)">−5</el-button><el-button circle class="player-main-button" :disabled="isAudioLoading" @click="togglePlay"><el-icon><VideoPause v-if="isPlaying" /><VideoPlay v-else /></el-icon></el-button><el-button circle class="player-control" aria-label="Вперёд на 5 секунд" @click="skipAudio(5)">+5</el-button></div>
+        <el-slider :disabled="isAudioLoading" v-model="progress" :max="duration || 1" @change="seek" class="player-slider" tooltip="hover" tooltip-format="{value}s" />
+        <span class="player-time">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+        <el-button class="speed-button" @click="cycleSpeed">{{ playbackRate }}x</el-button>
+        <el-button circle class="player-close" aria-label="Закрыть плеер" @click="closePlayer"><el-icon><Close /></el-icon></el-button>
         <audio ref="audio" :src="currentAudioUrl"></audio>
     </div>
     </PagePanel>
 
-    <el-dialog title="Памятка дял ОКК" v-model="isManualeShow" width="400px">
-        <p>сдесь можно менять статус ОКК и изменять юзера для определного лида в колонках "Лидоруб" и "Установить ОКК"</p>
-        <strong>чтобы изменения вошли в силу и в будущем програмане перезаписала и не убрала изменения нужно поставить галочку для даного лида в колонке "Проверен"</strong>
+    <el-dialog title="Памятка для ОКК" v-model="isManualeShow" width="480px" class="okk-dialog">
+        <ol class="okk-guide">
+          <li>Здесь можно изменять статус ОКК и назначать лидоруба в колонках «Лидоруб» и «Установить ОКК».</li>
+          <li>Чтобы изменения сохранились и программа не перезаписала их при следующем обновлении, поставьте галочку в колонке «Проверен» и нажмите «Сохранить данные».</li>
+        </ol>
     </el-dialog>
 
 
-    <el-dialog title="Прослушать все аудио" v-model="showModalToAudio" width="700px">
-        
-        <div style="display: flex; flex-direction: column;">
-            <div v-for="(audio, index) in allLeadAudioArray" style="display: flex; align-items: center">
-                <p>Запись номер {{ index }}</p>
-                <el-button style="margin-left: 20px;" :key="index"  class="audio-button" type="success" @click="playAudio(audio)">
-                    <el-icon>
-                        <VideoPlay></VideoPlay>
-                    </el-icon>
-                </el-button>
-            </div>
+    <el-dialog :title="`Записи звонков${currentLeadPhone ? ` · ${currentLeadPhone}` : ''}`" v-model="showModalToAudio" width="500px" class="okk-dialog audio-dialog">
+        <div class="audio-list">
+          <div v-for="(audio, index) in allLeadAudioArray" :key="audio + index" class="record-row" :class="{ 'is-active': activeAudioIndex === index && currentAudioUrl === audio }" @click="playAudio(audio, index)">
+            <div class="record-left"><el-button circle class="record-play" :aria-label="activeAudioIndex === index && isPlaying ? 'Пауза' : 'Воспроизвести'" @click.stop="playAudio(audio, index)"><el-icon><VideoPause v-if="activeAudioIndex === index && isPlaying" /><VideoPlay v-else /></el-icon></el-button><span>Запись №{{ index + 1 }}</span></div>
+            <div class="record-right"><span class="record-duration">{{ activeAudioIndex === index && duration ? formatTime(duration) : '—:——' }}</span><el-tooltip content="Скачать запись"><el-button circle class="record-download" aria-label="Скачать запись" tag="a" :href="audio" target="_blank" :download="`recording-${index + 1}.mp3`" @click.stop><el-icon><Download /></el-icon></el-button></el-tooltip></div>
+          </div>
         </div>
 
-        <div v-if="isAudioLoading && showModalToAudio">
-            <p>Идет загрузка Аудио</p>
-        </div>
+        <div v-if="isAudioLoading && showModalToAudio" class="audio-loading">Загружается запись…</div>
 
-        <div v-if="currentAudioUrl" style="margin-top: 20px; padding: 10px; border: 1px solid #dcdfe6; border-radius: 8px; display: flex; align-items: center; gap: 20px;">
-            <el-button :disabled="isAudioLoading" @click="togglePlay" type="primary" icon>
-                <el-icon>
-                    <component :is="isPlaying ? 'VideoPlay' : 'VideoPause'" />
-                </el-icon>
-            </el-button>
-            <el-slider :disabled="isAudioLoading" v-model="progress" :max="duration" @change="seek" style="flex: 1;" tooltip="hover" tooltip-format="{value}s"></el-slider>
-            <span>{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+        <div v-if="currentAudioUrl" class="modal-player">
+            <div class="player-controls"><el-button circle class="record-skip" aria-label="Назад на 5 секунд" @click="skipAudio(-5)">−5</el-button><el-button circle class="modal-play" :disabled="isAudioLoading" @click="togglePlay"><el-icon><VideoPause v-if="isPlaying" /><VideoPlay v-else /></el-icon></el-button><el-button circle class="record-skip" aria-label="Вперёд на 5 секунд" @click="skipAudio(5)">+5</el-button></div>
+            <el-slider :disabled="isAudioLoading" v-model="progress" :max="duration || 1" @change="seek" class="modal-slider" tooltip="hover" tooltip-format="{value}s" />
+            <span class="player-time">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+            <el-button class="speed-button" @click="cycleSpeed">{{ playbackRate }}x</el-button>
             <audio ref="audio" :src="currentAudioUrl"></audio>
         </div>
 
     </el-dialog>
 
-    <el-dialog title="Изменение коментария" v-model="showModalToComment" width="700px">
-        <el-form :model="isEditedLeadObject" label-width="150px" label-position="left">
-
-            <el-form-item label="Комментарий">
-                <el-input v-model="isEditedLeadObject.commentOKK"></el-input>
-            </el-form-item>
-
-            <el-button type="success" @click="setChanges">Оставить коментарий</el-button>
-            <el-button type="danger" @click="isEditedLeadObject.commentOKK = '';setChanges()">Удалить коментарий</el-button>
+    <el-dialog title="Изменение комментария" v-model="showModalToComment" width="560px" class="okk-dialog">
+        <el-form v-if="isEditedLeadObject" :model="isEditedLeadObject" label-position="top">
+          <el-form-item label="Комментарий"><el-input v-model="isEditedLeadObject.commentOKK" type="textarea" :rows="4" /></el-form-item>
         </el-form>
+        <template #footer><div class="okk-dialog-footer okk-comment-footer">
+          <el-button type="danger" plain class="okk-button" @click="isEditedLeadObject.commentOKK = '';setChanges()">Удалить комментарий</el-button>
+          <div><el-button class="okk-button" @click="showModalToComment = false">Отмена</el-button><el-button class="okk-primary" @click="setChanges">Сохранить</el-button></div>
+        </div></template>
     </el-dialog>
 
-    <el-dialog title="Редактирование лида" v-model="isEditLeadInfo" width="700px">
-        <el-form :model="isEditedLeadObject" label-width="150px" label-position="left">
-            <el-form-item label="Цена офера" prop="price">
-                <el-input v-model="isEditedLeadObject.price" type="number" placeholder="Введите цену"></el-input>
-            </el-form-item>
-
-            <el-form-item label="ЗП за лид" prop="leadSalaryPrice">
-                <el-input v-model="isEditedLeadObject.leadSalaryPrice" type="number" placeholder="ЗП за лид"></el-input>
-            </el-form-item>
-    
+    <el-dialog title="Редактирование лида" v-model="isEditLeadInfo" width="620px" class="okk-dialog">
+        <el-form v-if="isEditedLeadObject" :model="isEditedLeadObject" label-position="top">
+          <el-row :gutter="12">
+            <el-col :span="12"><el-form-item label="Цена оффера" prop="price"><el-input v-model="isEditedLeadObject.price" type="number" placeholder="Введите цену" /></el-form-item></el-col>
+            <el-col :span="12"><el-form-item label="ЗП за лид" prop="leadSalaryPrice"><el-input v-model="isEditedLeadObject.leadSalaryPrice" type="number" placeholder="ЗП за лид" /></el-form-item></el-col>
+          </el-row>
             <el-form-item label="Статус резиденции" prop="residenceStatus">
                 <el-select v-model="isEditedLeadObject.residenceStatus" placeholder="Выберите статус">
                     <el-option v-for="(status, idx) in allStatuses" :key="idx" :label="statusLabel(status)" :value="status" />
@@ -228,60 +192,23 @@
                 <FormItemSelect v-if="brokersList.length > 0" v-model="isEditedLeadObject.broker" :options="brokersList" valueKey="name" labelKey="name" />
             </el-form-item>
 
-            <el-button type="success" @click="setChanges">Применить изменении</el-button>
         </el-form>
+        <template #footer><div class="okk-dialog-footer"><el-button class="okk-button" @click="isEditLeadInfo = false">Отмена</el-button><el-button class="okk-primary" @click="setChanges">Применить изменения</el-button></div></template>
     </el-dialog>
 
 </template>
 
 
-<style>
 
-.buttons-container {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-}
-  
-.audio-button {
-    max-width: 45%;
-    height: 30px;
-}
-
-.custom-div {
-    width: 80px;
-    text-align: center;
-    font-size: 14px;
-    text-align: center;
-    color: white;
-    padding-top: 3px;
-    padding-bottom: 3px;
-    margin-left: -10px;
-}
-
-.comment-tooltip {
-    width: 400px;
-}
-
-.lead-time {
-    color: var(--el-text-color-regular);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-}
-
-</style>
 
 <script>
-import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 
+    import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
+    import '../assets/okk-view.css'
     import { ElButton, ElSlider } from 'element-plus'
-    import { VideoPlay, VideoPause, Edit, Check, Close } from '@element-plus/icons-vue'
+    import { VideoPlay, VideoPause, Edit, Check, Close, QuestionFilled, Download } from '@element-plus/icons-vue'
     import { ElMessage } from 'element-plus';
-
     import FormItemSelect from '../components/FormItemSelect.vue'
-
-
     import axios from 'axios'
     import dayjs from 'dayjs'
 
@@ -294,13 +221,20 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
         FormItemSelect,
         Edit,
         Check,
-        Close
+        Close,
+        QuestionFilled,
+        Download
     },
     data() {
         return {
             tableData: [],
             gte: dayjs().format('YYYY-MM-DD'),
+            activePreset: 'today',
             currentAudioUrl: null,
+            currentLeadPhone: '',
+            activeAudioIndex: 0,
+            playbackRate: 1,
+            playbackRates: [1, 1.25, 1.5, 2],
             isPlaying: false,
             currentTime: 0,
             duration: 0,
@@ -334,6 +268,14 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 
             this.tableData = [...response.leads].sort(this.sortByTime)
         },
+        setPreset(preset) {
+            const today = dayjs()
+            this.activePreset = preset
+            if (preset === 'today') this.gte = today.format('YYYY-MM-DD')
+            if (preset === 'yesterday') this.gte = today.subtract(1, 'day').format('YYYY-MM-DD')
+            if (preset === 'week') this.gte = today.subtract(6, 'day').format('YYYY-MM-DD')
+            this.fetchLeads()
+        },
         getLeadTimestamp(lead) {
             if (!lead?.date || !lead?.time) {
                 return Number.MAX_SAFE_INTEGER
@@ -365,6 +307,8 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
         },
         openAllAudio(lead) {
             this.allLeadAudioArray = lead.audioArray
+            this.currentLeadPhone = lead.phone || ''
+            this.activeAudioIndex = -1
             this.showModalToAudio = true
         },
         openEditModal(lead) {
@@ -425,26 +369,12 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
             }
         },
         getTypeOfBadge(status) {
-            let type
-
-            if (status === 'hold') {
-                type = 'rgb(44, 157, 44)'
-            } else if (status === 'created') {
-                type = 'rgb(158, 158, 158)'
-            } else if (status === 'invalid') {
-                type = 'rgb(248, 104, 188)'
-            } else if (status === 'breaked') {
-                type = 'rgb(104, 200, 248)'
-            } else if (status === 'confirmed') {
-                type = 'rgb(253, 191, 76)'
-            } else if (status === 'refused') {
-                type = 'rgb(190, 116, 247)'
-            }
-
-            return type
+            return ({ hold: 'success', created: 'info', invalid: 'danger', breaked: 'primary', confirmed: 'warning', refused: 'danger' })[status] || 'info'
         },
-        async playAudio(audioUrl) {
+        async playAudio(audioUrl, index = 0, phone = null) {
             this.currentAudioUrl = audioUrl
+            this.activeAudioIndex = index
+            if (phone) this.currentLeadPhone = phone
             this.isAudioLoading = true
             this.currentTime = 0
             this.progress = 0
@@ -464,6 +394,7 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
             this.$nextTick(async () => {
                 const audio = this.$refs.audio
                 audio.src = this.currentAudioUrl
+                audio.playbackRate = this.playbackRate
                 audio.load()
 
                 await loadAudio(audio)
@@ -502,6 +433,27 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
             this.isPlaying = true
             }
         }
+        },
+        skipAudio(seconds) {
+            const audio = this.$refs.audio
+            if (!audio) return
+            audio.currentTime = Math.max(0, Math.min(this.duration, audio.currentTime + seconds))
+            this.currentTime = audio.currentTime
+            this.progress = audio.currentTime
+        },
+        cycleSpeed() {
+            const index = this.playbackRates.indexOf(this.playbackRate)
+            this.playbackRate = this.playbackRates[(index + 1) % this.playbackRates.length]
+            if (this.$refs.audio) this.$refs.audio.playbackRate = this.playbackRate
+        },
+        closePlayer() {
+            const audio = this.$refs.audio
+            if (audio) audio.pause()
+            this.isPlaying = false
+            this.currentAudioUrl = null
+            this.currentTime = 0
+            this.progress = 0
+            this.duration = 0
         },
         formatTime(seconds) {
             const min = Math.floor(seconds / 60)

@@ -1,5 +1,5 @@
 <template>
-    <el-container inline>
+    <el-container inline class="pagination-footer">
       <p>Всего записей: {{ countRows }}</p>
       <div style="display: flex; align-items: center; gap: 10px;">
         <el-button
@@ -100,3 +100,19 @@
     },
   }
   </script>
+
+<style scoped>
+.pagination-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.pagination-footer > p { margin: 0; color: var(--el-text-color-secondary); font-size: 13px; }
+@media (max-width: 560px) {
+  .pagination-footer { align-items: flex-start; flex-direction: column; }
+}
+</style>

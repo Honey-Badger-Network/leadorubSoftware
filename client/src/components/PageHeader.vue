@@ -15,6 +15,10 @@
 export default {
   name: 'PageHeader',
   props: {
+    hideEyebrow: {
+      type: Boolean,
+      default: false
+    },
     eyebrow: {
       type: String,
       default: 'HBA · Лидорубы'
@@ -40,7 +44,7 @@ export default {
   gap: 24px;
   min-height: 0;
   margin-bottom: 18px;
-  padding: clamp(20px, 2.8vw, 28px);
+  padding: clamp(10px, 1.4vw, 14px) clamp(20px, 2.8vw, 28px);
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
@@ -73,6 +77,8 @@ export default {
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
+
+.app-page-header__eyebrow:empty { display: none; }
 
 .app-page-header h1 {
   margin: 6px 0 6px;
