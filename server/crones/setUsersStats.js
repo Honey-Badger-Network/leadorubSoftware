@@ -36,6 +36,11 @@ async function setUsersStatsToDB(gte, lte) {
     const aggregatedUsersLeads = await aggregateUsersLeads(usersLeads)
 
 
+    const usersCallsByEmail = new Map()
+    usersCallsWithoutZeroCalls.forEach((user) => {
+        if (user.email) usersCallsByEmail.set(user.email, user)
+    })
+
     speedCallsData.forEach((user) => {
         let userObj = allUsersInModel.find((user2) => {
             return user2.email === user.user
@@ -43,9 +48,7 @@ async function setUsersStatsToDB(gte, lte) {
 
         if (userObj) {
 
-            console.log(user, 'qwidioqwndiqwnfoiwq')
-
-            usersCallsWithoutZeroCalls.push({
+            const speedCallsUser = {
                 name: userObj.name,
                 email: userObj.email,
                 countCalls: user.calls.totalCalls || 0,
@@ -53,7 +56,17 @@ async function setUsersStatsToDB(gte, lte) {
                 countMissedCalls: user.calls.missedCalls || 0,
                 countCallsResultReCall: user.calls.callsReCallResult || 0,
                 totalMinutesOnLine: user.calls.totalMinutes || 0
-            })
+            }
+
+            const existingUser = usersCallsByEmail.get(userObj.email)
+            if (existingUser) {
+                for (const field of ['countCalls', 'countCallsWithMan', 'countMissedCalls', 'countCallsResultReCall', 'totalMinutesOnLine']) {
+                    existingUser[field] = (Number(existingUser[field]) || 0) + (Number(speedCallsUser[field]) || 0)
+                }
+            } else {
+                usersCallsByEmail.set(userObj.email, speedCallsUser)
+                usersCallsWithoutZeroCalls.push(speedCallsUser)
+            }
         }
 
     })
@@ -152,7 +165,7 @@ function setUsersStatsCrone() {
     const cronMinute = '*/15 * * * *'
     const cronExpression = '*/5 * * * *'
 
-    setUsersStatsToDB(new Date(), new Date())
+    setUsersStatsToDB(new Date('2026-12-22'), new Date('2026-12-22'))
     // setUsersStatsByManyDays()
   
     crone.schedule(cronHour, () => {
