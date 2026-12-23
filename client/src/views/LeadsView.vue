@@ -108,7 +108,7 @@
                 <template #default="{ row }"><div class="lead-cell"><strong>{{ row.broker || '—' }}</strong><span>Сумма офферов: {{ getOffersTotal(row) }} ₽</span></div></template>
               </el-table-column>
               <el-table-column v-if="rankName === 'admin'" :width="130" prop="price" label="Цена лида">
-                <template #default="{ row }">{{ Number(row.price || row.leadSalaryPrice || 0).toLocaleString('ru-RU') }} ₽</template>
+                <template #default="{ row }">{{ Number(row.leadSalaryPrice).toLocaleString('ru-RU') }} ₽</template>
               </el-table-column>
               <el-table-column :width="250" prop="residenceStatus" label="Статус">
                 <template #default="{ row }">
