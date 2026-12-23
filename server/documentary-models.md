@@ -35,7 +35,6 @@
 [lastPhoneCalled]  | String    |  когда был последний лид этого телефона
 [uniqueState]      | String    |  состояние уникальности этого лида
 [leadSalaryPrice]  | Number    |  зарпалат за этот лид ( 250 или 100 или 0 ) 
-[isBreakedStatus]  | Boolean   |  был ли обрыв этого лида во время SKOROZVON передачи
 
 
 

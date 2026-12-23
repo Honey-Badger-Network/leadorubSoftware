@@ -35,9 +35,8 @@ function foundCallByLeadPhone(phone, callsArr) {
 async function setTransfersToDB(gte, lte) {
     try {
       const leadsToDate = await getLeadsToOneDay(gte, lte);
-
-      // Пока только получаем SpeedCalls; сохраняем по-прежнему лиды из Скорозвона.
-      await getSpeedCallsDataLeads(gte, lte)
+      const speedCallsLeads = await getSpeedCallsDataLeads(gte, lte)
+      const usersList = await getAllUsers()
 
       console.log('started transfers cron')
   
@@ -131,12 +130,64 @@ async function setTransfersToDB(gte, lte) {
           offersList: leadResidence.offersList,
           isUniquePhone: lead.isUniquePhone,
           lastPhoneCalled: lead.lastPhoneCalled,
-          isBreakedStatus: false,
           leadProject: leadProject,
           time: leadTime
         };
   
         const result = await upsertNewLeadsData(leadInfo, userIdObject);
+      }
+
+
+      // цикл перебора и обработкаи и сохранения лидов из SPEEDCALLS
+      for (let lead of speedCallsLeads.items) {
+
+        let userName
+
+        let userObj = usersList.find((user) => {
+          return user.email === lead.lidorub
+        })
+
+        if (userObj) {
+          userName = userObj.name
+        }
+        
+        let leadInfo = {
+          date: dayjs(lead.date).format('YYYY-MM-DD'),
+          phone: lead.phone,
+          userName: userName,
+          user: userObj?._id ?? undefined,
+          leadProject: lead.project,
+          time: lead.time,
+          transfersList: [],
+          audioArray: lead.audioArray,
+          isEdited: false,
+          statusOKK: false,
+          commentOKK: "",
+          isSuccessTransfer: true
+        }
+
+        let leadInResidence = await getLeadsOnePhone(gte, lte, lead.phone)
+        let leadByUniqueInfo = await getInfoLeadIsUnique(lead.phone, gte, lte, userName)
+        let leadBySelfHold = await defaineSelfLead(gte, lte, lead.phone)
+
+        // инфа по лиду из резиденции main инфа
+        leadInfo.broker = leadInResidence.broker
+        leadInfo.isResidence = leadInResidence.isResidence
+        leadInfo.residenceStatus = leadInResidence.status
+        leadInfo.price = leadInResidence.price
+        leadInfo.countHold = leadInResidence.countHold
+        leadInfo.offersList = leadInResidence.offersList
+
+        // инфа по лиду насоклько илд уникальный и тд
+        leadInfo.isUniquePhone = leadByUniqueInfo.isUniquePhone
+        leadInfo.lastPhoneCalled = leadByUniqueInfo.lastPhoneCalled
+
+        // инфа по лиду кто и как перевел лид в резиденцию
+        leadInfo.selfLead = leadBySelfHold,
+        leadInfo.selfLeadName = leadBySelfHold ? 'На застройщика' : 'На брокера',
+
+        console.log(leadInfo, 'leadInfo leadInfo leadInfo')
+        const result = await upsertNewLeadsData(leadInfo, userObj);
       }
   
       console.log('Обновление в базу за ', dayjs(gte).format('YYYY-MM-DD'), 'закончилось');
@@ -166,7 +217,7 @@ function setTransfersCrone() {
   const cronMinute = '*/15 * * * *'
   const cronExpression = '*/5 * * * *'
 
-  setTransfersToDB(new Date(), new Date())
+  setTransfersToDB(new Date('2026-12-22'), new Date('2026-12-22'))
   // setLeadsInfoManyDays()
   
   crone.schedule(cronHour, () => {

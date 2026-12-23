@@ -93,7 +93,7 @@ async function upsertNewLeadsData(lead, userObj) {
         }
         if (!existing?.isEdited) Object.assign(data, {
             userName: lead.userName, user: lead.user, statusOKK: lead.statusOKK,
-            isEdited: lead.isEdited, leadSalaryPrice: uniqueInfo.realSalaryToLead, isBreakedStatus: lead.isBreakedStatus
+            isEdited: lead.isEdited, leadSalaryPrice: uniqueInfo.realSalaryToLead
         })
         if (existing) {
             // A daily, narrower fetch must not overwrite a weekly reconciliation.

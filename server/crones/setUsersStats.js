@@ -17,11 +17,15 @@ const { getAllUsers, getUserIdByName, upserUsersStatsToDB } = require('../servic
 async function setUsersStatsToDB(gte, lte) {
     
     const usersCalls = await getSkorozvonCalls(gte, lte)
+    const allUsersInModel = await usersModel.find()
+    // const usersList = await getAllUsers()
 
-    // Пока только получаем SpeedCalls; расчёт продолжает использовать usersCalls из Скорозвона.
+
+
     let speedCallsData = await geteUsersCalls(gte, lte)
 
-    console.log(speedCallsData, 'speedCallsData speedCallsData speedCallsData')
+    // нужно сопоставить по user и по email, чтобы получить статистику по звонкам и по лидам в одном объекте для каждого юзера. 
+    // console.log(speedCallsData, 'speedCallsData speedCallsData speedCallsData')
     // console.log(usersCalls, 'usersCalls usersCalls usersCalls')
     
     const usersCallsWithoutZeroCalls = usersCalls.filter((callUser) => {
@@ -29,18 +33,30 @@ async function setUsersStatsToDB(gte, lte) {
     })
 
     const usersLeads = await getLeadsToDate(gte, lte)
-
     const aggregatedUsersLeads = await aggregateUsersLeads(usersLeads)
 
-    // console.log(aggregatedUsersLeads, '!!!!!!!')
 
-    // for (let user of aggregatedUsersLeads) {
+    speedCallsData.forEach((user) => {
+        let userObj = allUsersInModel.find((user2) => {
+            return user2.email === user.user
+        })
 
-    //     let usersCallsObject = usersCalls.find((item) => {
-    //         return item.name === user.userName
-    //     })
+        if (userObj) {
 
-    let allUsersInModel = await usersModel.find()
+            console.log(user, 'qwidioqwndiqwnfoiwq')
+
+            usersCallsWithoutZeroCalls.push({
+                name: userObj.name,
+                email: userObj.email,
+                countCalls: user.calls.totalCalls || 0,
+                countCallsWithMan: user.calls.callsWithMan || 0,
+                countMissedCalls: user.calls.missedCalls || 0,
+                countCallsResultReCall: user.calls.callsReCallResult || 0,
+                totalMinutesOnLine: user.calls.totalMinutes || 0
+            })
+        }
+
+    })
 
     for (let user of usersCallsWithoutZeroCalls) {
 

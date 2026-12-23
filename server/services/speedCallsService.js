@@ -19,7 +19,7 @@ async function requestSpeedCallsToken() {
 
     const body = new URLSearchParams({ 
         grant_type: 'client_credentials',
-        scope: 'employees:read calls:read'
+        scope: 'employees:read calls:read leads:read projects:read'
     })
 
     try {
