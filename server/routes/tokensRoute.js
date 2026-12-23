@@ -6,16 +6,18 @@ const router = Router()
 
 function presentToken(token) {
     if (!token) return null
-    const value = String(token)
+    const value = typeof token.token === 'string' ? token.token : ''
     return {
+        _id: token._id,
         integrationName: token.integrationName,
         tokenType: token.tokenType || 'Bearer',
         scope: token.scope || '',
+        token: value,
         issuedAt: token.issuedAt,
         expiresAt: token.expiresAt,
         createdAt: token.createdAt,
         updatedAt: token.updatedAt,
-        tokenPreview: value.length > 10 ? `${value.slice(0, 5)}…${value.slice(-4)}` : '••••••••'
+        tokenPreview: value ? `••••••••••••${value.slice(-4)}` : ''
     }
 }
 

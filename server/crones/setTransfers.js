@@ -217,7 +217,7 @@ function setTransfersCrone() {
   const cronMinute = '*/15 * * * *'
   const cronExpression = '*/5 * * * *'
 
-  setTransfersToDB(new Date('2026-12-22'), new Date('2026-12-22'))
+  setTransfersToDB(new Date(), new Date())
   // setLeadsInfoManyDays()
   
   crone.schedule(cronHour, () => {
