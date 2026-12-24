@@ -24,7 +24,7 @@
         <div class="form-filter">
         <el-date-picker v-model="dateRange" type="daterange" range-separator="—" start-placeholder="С даты" end-placeholder="По дату" format="DD.MM.YYYY" value-format="YYYY-MM-DD" class="date-range-filter" />
 
-        <el-select v-if="activeTab === 'leads'" v-model="selectedStatuses" multiple placeholder="Статус">
+        <el-select v-if="activeTab === 'leads'" v-model="selectedStatuses" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1" placeholder="Статус">
           <el-option v-for="status in statusesArray" :label="statusLabel(status)" :value="status" :key="status"></el-option>
         </el-select>
 
@@ -36,7 +36,7 @@
 
         <el-select v-if="activeTab === 'leads'" v-model="filterOkk" placeholder="Статус ОКК">
           <!-- <el-option label="все" value="all"></el-option> -->
-          <el-option label="целевые" :value="true"></el-option>
+          <el-option label="Целевые" :value="true"></el-option>
           <el-option label="Нецелевые" :value="false"></el-option>
         </el-select>
 
@@ -143,7 +143,7 @@
           </div>
         </el-tab-pane>
   
-        <el-tab-pane v-if="rankName === 'admin'" label="Ручные лиды" name="another">
+        <el-tab-pane :disabled="true" v-if="rankName === 'admin'" label="Ручные лиды" name="another">
             <p style="margin-top: 10px; marign-bottom: 10px">посмотреть те лиды которые создали вручную и удалить дубли или тестовые</p>
             <el-table :data="handCurrentLeads" style="width: 100%">
                 <el-table-column prop="date" label="Дата"></el-table-column>
@@ -278,7 +278,7 @@
   .filter-toolbar { display:flex; align-items:center; gap:16px; margin-bottom:12px; }
   .lead-search { width:280px; flex:0 0 280px; }
   .period-chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .period-chips .el-button { height:32px; border:1px solid var(--el-border-color); border-radius:999px; padding:0 12px; margin:0; color:var(--el-text-color-regular); background:var(--el-bg-color); }
+  .period-chips .el-button { height:38px; border-radius:8px; border:1px solid var(--el-border-color); padding:0 12px; margin:0; color:var(--el-text-color-regular); background:var(--el-bg-color); }
   .period-chips .el-button.period-active { color:var(--el-text-color-primary); border-color:var(--el-text-color-primary); background:var(--el-fill-color-light); }
 
 .custom {
@@ -674,6 +674,7 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
   .date-range-filter { width:100% !important; }
   .filter-actions { display:flex; gap:8px; grid-column:span 2; justify-content:flex-end; }
   .form-filter .el-input__wrapper, .form-filter .el-select__wrapper, .form-filter .el-button { min-height:38px; height:38px; border-radius:8px; }
+  .form-filter :deep(.el-select__wrapper) { height:38px !important; min-height:38px !important; flex-wrap:nowrap !important; overflow:hidden; }
   .date-range-filter { min-width:220px; }
   .filter-actions { grid-column:auto; }
   .lead-cell { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }

@@ -7,6 +7,9 @@
       @filter-method="filterMethod"
       @change="handleChange"
       style="width: 100%"
+      collapse-tags
+      collapse-tags-tooltip
+      :max-collapse-tags="1"
     >
       <el-option
         v-for="item in filteredOptions"
