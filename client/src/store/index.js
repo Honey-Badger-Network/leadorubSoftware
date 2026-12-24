@@ -3,8 +3,7 @@ import axios from 'axios'
 
 const store = createStore({
   state: {
-    apiBaseURL: 'http://localhost:3000/',
-    // apiBaseURL: 'http://31.130.151.240:3000/',
+    apiBaseURL: import.meta.env.DEV ? 'http://localhost:3000/' : 'http://31.130.151.240:3000/',
     userObject: null,
     brokersList: [],
   },
