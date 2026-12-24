@@ -1,5 +1,6 @@
 const { getWeekDates } = require('./payrollService')
 const HOLD_STATUSES = new Set(['hold', 'confirmed', 'refused'])
+const isHavalOffer = name => /haval|хав[еэ]л/i.test(String(name || ''))
 
 function resolvePeriod(input) {
     const options = typeof input === 'string' ? { date: input } : (input || {})
@@ -81,7 +82,15 @@ function buildReconciliation(localLeads, residenceLeads) {
     const comparisons = []
     let matched = 0
     for (const [phone, leads] of locals) {
-        const matches = remote.get(phone) || []
+        const allMatches = remote.get(phone) || []
+        const localDate = leads.map(lead => String(lead.date || '').slice(0, 10)).filter(Boolean).sort()[0]
+        const matches = allMatches.filter(lead => !localDate || !lead.startedAt || String(lead.startedAt).slice(0, 10) >= localDate)
+        const hasHaval = leads.some(lead => (lead.offersList || []).some(offer => isHavalOffer(offer.offerName)))
+            || matches.some(lead => isHavalOffer(lead.offerId?.name || lead.offerName))
+        if (hasHaval) {
+            skipped.push({ id: phone, reason: 'havalOffer' })
+            continue
+        }
         if (matches.length) matched += leads.length
         const owners = new Map(leads.map(lead => [lead.user ? `id:${lead.user}` : `name:${lead.userName || 'Без лидоруба'}`, lead.userName || 'Без лидоруба']))
         const sharedPhone = owners.size > 1

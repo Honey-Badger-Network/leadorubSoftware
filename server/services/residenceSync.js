@@ -4,6 +4,7 @@ const leadsModel = require('../models/leadsModel.js')
 const { getResidenceLeads } = require('./residenceService.js')
 const dayjs = require('dayjs')
 const holdStatuses = new Set(['hold', 'confirmed', 'refused'])
+const isHavalOffer = name => /haval|хав[еэ]л/i.test(String(name || ''))
 
 function syncPeriod(now = new Date()) {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
@@ -32,11 +33,15 @@ function buildSyncPlan(leads, records) {
     for (const lead of leads) {
         const matches = grouped.get(normalizePhone(lead.phone))
         if (!matches?.length) continue
-        const summary = summarizeRecords([...matches].sort((a, b) =>
+        if ((lead.offersList || []).some(offer => isHavalOffer(offer.offerName))) continue
+        const eligibleMatches = matches.filter(record => !lead.date || !record.startedAt || String(record.startedAt).slice(0, 10) >= String(lead.date).slice(0, 10))
+        if (!eligibleMatches.length || eligibleMatches.some(record => isHavalOffer(record.offerId?.name || record.offerName))) continue
+        const summary = summarizeRecords([...eligibleMatches].sort((a, b) =>
             String(a.startedAt || '').localeCompare(String(b.startedAt || '')) || String(a._id || '').localeCompare(String(b._id || ''))), 'remote')
         const holds = summary.records.filter(row => row.hold)
         const candidate = (holds.length ? holds : summary.records).at(-1).status
         const status = !lead.residenceStatus || lead.residenceStatus === 'created' || holdStatuses.has(candidate)
+            || (holdStatuses.has(lead.residenceStatus) && !holds.length)
             ? candidate : lead.residenceStatus
         const before = { residenceStatus: lead.residenceStatus || 'created', price: Number(lead.price || 0),
             countHold: Number(lead.countHold || 0), countOffers: lead.countOffers ?? lead.offersList?.length ?? 0,
@@ -112,9 +117,13 @@ async function createResidenceSync(date = new Date()) {
         for (const lead of leadsByDate) {
             const matches = residenceRecords.filter(item => normalizePhone(item.phone) === normalizePhone(lead.phone))
             if (!matches.length) continue
+            if ((lead.offersList || []).some(offer => isHavalOffer(offer.offerName))) continue
+            const eligibleMatches = matches.filter(item => !lead.date || !item.startedAt || String(item.startedAt).slice(0, 10) >= String(lead.date).slice(0, 10))
+            if (!eligibleMatches.length || eligibleMatches.some(item => isHavalOffer(item.offerId?.name || item.offerName))) continue
             matched++
 
-            const residenceInfo = summarizeResidenceLeadRecords(matches)
+            const orderedMatches = [...eligibleMatches].sort((a, b) => String(a.startedAt || '').localeCompare(String(b.startedAt || '')) || String(a._id || '').localeCompare(String(b._id || '')))
+            const residenceInfo = summarizeResidenceLeadRecords(orderedMatches)
             const before = {
                 residenceStatus: lead.residenceStatus || 'created',
                 price: Number(lead.price || 0),
@@ -123,15 +132,20 @@ async function createResidenceSync(date = new Date()) {
                 isResidence: lead.isResidence === true,
                 offersList: cleanOffers(lead.offersList)
             }
-            const nextStatus = !lead.residenceStatus || lead.residenceStatus === 'created' || holdStatuses.has(residenceInfo.status)
-                ? residenceInfo.status
+            const hasRemainingHolds = residenceInfo.countHold > 0
+            const latestStatus = (hasRemainingHolds
+                ? orderedMatches.filter(item => holdStatuses.has(item.stats || item.status)).at(-1)
+                : orderedMatches.at(-1))?.stats || (hasRemainingHolds
+                    ? orderedMatches.filter(item => holdStatuses.has(item.stats || item.status)).at(-1)
+                    : orderedMatches.at(-1))?.status || residenceInfo.status
+            const nextStatus = !lead.residenceStatus || lead.residenceStatus === 'created' || holdStatuses.has(latestStatus)
+                || (holdStatuses.has(lead.residenceStatus) && !hasRemainingHolds)
+                ? latestStatus
                 : lead.residenceStatus
-            const hasMoreHolds = residenceInfo.countHold > before.countHold
-            const hasHoldAmountChanges = residenceInfo.price !== before.price
             const after = {
                 residenceStatus: nextStatus,
-                price: hasMoreHolds || hasHoldAmountChanges ? residenceInfo.price : before.price,
-                countHold: hasMoreHolds ? residenceInfo.countHold : before.countHold,
+                price: residenceInfo.price,
+                countHold: residenceInfo.countHold,
                 countOffers: residenceInfo.offersList.length,
                 isResidence: true,
                 offersList: residenceInfo.offersList
