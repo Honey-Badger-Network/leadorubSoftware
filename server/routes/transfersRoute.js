@@ -8,6 +8,7 @@ const { Router } = require('express');
 const transfersModel = require('../models/transfersModel.js')
 const LeadSource = require('../models/leadSourceModel')
 const Hold = require('../models/holdModel')
+const usersModel = require('../models/usersModel')
 const { runSourceHoldSync } = require('../crones/sourceHoldSync')
 
 const { getUserIdByName } = require('../services/usersService.js')
@@ -53,6 +54,35 @@ router.get('/api/transfers/holds', async (req, res) => {
             .populate({ path: 'lead', populate: { path: 'lidorub', select: 'name rankName' } })
             .sort({ startedAt: -1 }).lean()
         res.json({ holds })
+    } catch (error) { res.status(500).json({ msg: error.message }) }
+})
+
+router.get('/api/transfers/okk-leads', async (req, res) => {
+    try {
+        const { gte, lte, search = '' } = req.query
+        const filter = { date: { $gte: gte, $lte: lte } }
+        if (search.trim()) {
+            const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+            filter.$or = [{ phone: regex }, { leadProject: regex }, { commentOKK: regex }]
+        }
+        const leads = await LeadSource.find(filter).populate('lidorub', 'name rankName').sort({ date: -1, time: -1 }).lean()
+        res.json({ leads })
+    } catch (error) { res.status(500).json({ msg: error.message }) }
+})
+
+router.put('/api/transfers/okk-leads/:id', async (req, res) => {
+    try {
+        const { lidorubName, statusOKK, commentOKK, isEdited } = req.body || {}
+        const user = lidorubName ? await usersModel.findOne({ name: lidorubName }).select('_id').lean() : null
+        if (lidorubName && !user) return res.status(400).json({ msg: 'Лидоруб не найден' })
+        const updated = await LeadSource.findByIdAndUpdate(req.params.id, { $set: {
+            ...(user ? { lidorub: user._id } : {}),
+            statusOKK: Boolean(statusOKK),
+            commentOKK: String(commentOKK || ''),
+            isEdited: Boolean(isEdited)
+        } }, { new: true }).populate('lidorub', 'name rankName').lean()
+        if (!updated) return res.status(404).json({ msg: 'Лид не найден' })
+        res.json({ lead: updated })
     } catch (error) { res.status(500).json({ msg: error.message }) }
 })
 

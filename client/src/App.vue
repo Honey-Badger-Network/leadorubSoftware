@@ -160,18 +160,6 @@ export default {
           condition: null,
         },
         {
-          label: 'Лиды',
-          path: '/leads',
-          icon: markRaw(Service),
-          condition: null,
-        },
-        {
-          label: 'Работа с лидами',
-          path: '/leadsNew',
-          icon: markRaw(Phone),
-          condition: null
-        },
-        {
           label: 'Пользователи',
           path: '/users',
           icon: markRaw(View),
@@ -191,16 +179,10 @@ export default {
         //   condition: () => this.rankName === 'admin',
         // },
         {
-          label: 'ОКК',
-          path: '/okk',
-          icon: markRaw(Star),
-          condition: () => this.rankName === 'admin',
-        },
-        {
           label: 'Переводы',
           path: '/transfers',
           icon: markRaw(List),
-          condition: () => this.rankName === 'admin'
+          condition: null
         },
         {
           label: 'Бонусы',

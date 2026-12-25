@@ -17,18 +17,6 @@ const router = createRouter({
       meta: { requiresAuth: true, onlyAdmin: false }
     },
     {
-      path: '/leads',
-      name: 'leads',
-      component: () => import('../views/LeadsView.vue'),
-      meta: { requiresAuth: true, onlyAdmin: false }
-    },
-    {
-      path: '/leadsNew',
-      name: 'leadsNew',
-      component: () => import('../views/LeadsNewView.vue'),
-      meta: { requiresAuth: true, onlyAdmin: false }
-    },
-    {
       path: '/login',
       name: "login",
       component: () => import('../views/loginView.vue'),
@@ -53,16 +41,10 @@ const router = createRouter({
       meta: { requiresAuth: true, onlyAdmin: true }
     },
     {
-      path: '/okk',
-      name: "okk",
-      component: () => import('../views/OKKView.vue'),
-      meta: { requiresAuth: true, onlyAdmin: true }
-    },
-    {
       path: '/transfers',
       name: "transfers",
       component: () => import('../views/TransfersView.vue'),
-      meta: { requiresAuth: true, onlyAdmin: true }
+      meta: { requiresAuth: true, onlyAdmin: false }
     },
     {
       path: '/rop',

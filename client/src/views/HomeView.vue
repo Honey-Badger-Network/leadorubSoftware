@@ -25,7 +25,7 @@
           v-for="action in updateActions"
           :key="action.value"
           class="admin-action"
-          :disabled="isLoading"
+          :disabled="isLoading || action.disabled"
           @click="startUpdateUsersStats(action.value)"
         >
           <span class="admin-action__index">{{ action.index }}</span>
@@ -66,7 +66,7 @@
         isLoading: false,
         updateActions: [
           { index: '01', value: 'updateSalary', title: 'Обновить зарплатную', description: 'Пересчитать показатели и выплаты' },
-          { index: '02', value: 'updateLeads', title: 'Обновить лиды', description: 'Синхронизировать данные по лидам' },
+          { index: '02', value: 'updateLeads', title: 'Обновить лиды', description: 'Синхронизировать данные по лидам', disabled: true },
           { index: '03', value: 'updateBonuses', title: 'Обновить бонусы', description: 'Актуализировать начисленные бонусы' }
           ,{ index: '04', value: 'updateTransfers', title: 'Обновить переводы', description: 'Загрузить лиды и холды из интеграций' }
         ]

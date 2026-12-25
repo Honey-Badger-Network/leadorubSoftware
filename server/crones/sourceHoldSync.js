@@ -118,6 +118,7 @@ async function updateLeads(gte, lte) {
             date,
             time: transfer.time || timeline.leadTime || '',
             phone,
+            platformName: 'skorozvon',
             lidorub: user?._id || null,
             audioUrls: Array.isArray(audioUrls) ? audioUrls : [],
             statusOKK: false,
@@ -138,6 +139,7 @@ async function updateLeads(gte, lte) {
             date: normalizedDate(item.date, gte),
             time: item.time || '',
             phone: item.phone,
+            platformName: 'speedCalls',
             lidorub: user?._id || null,
             audioUrls: Array.isArray(item.audioArray) ? item.audioArray : [],
             statusOKK: false,
@@ -171,14 +173,16 @@ async function updateHolds(gte, lte) {
             const offerName = record.offerId?.name || ''
             const status = record.status || 'created'
             if (!offerName || !status) continue
+            const holdPriceStatuses = new Set(['hold', 'confirmed', 'refused'])
             await Hold.findOneAndUpdate(
-                { offerName, residenceStatus: status },
+                { offerName, residenceStatus: status, phone: lead.phone },
                 { $set: {
                     offerName,
                     startedAt,
+                    phone: lead.phone,
                     broker: record.userId?.name || '',
                     residenceStatus: status,
-                    price: Number(record.price?.offer) || 0,
+                    price: holdPriceStatuses.has(status) ? Number(record.price?.offer) || 0 : 0,
                     lead: lead._id,
                     lidorub: lead.lidorub || null
                 } },
