@@ -24,7 +24,7 @@
         <div class="form-filter">
         <el-date-picker v-model="dateRange" type="daterange" range-separator="—" start-placeholder="С даты" end-placeholder="По дату" format="DD.MM.YYYY" value-format="YYYY-MM-DD" class="date-range-filter" />
 
-        <el-select v-if="activeTab === 'leads'" v-model="selectedStatuses" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1" placeholder="Статус">
+        <el-select v-if="activeTab !== 'another'" v-model="selectedStatuses" multiple collapse-tags collapse-tags-tooltip :max-collapse-tags="1" placeholder="Статус">
           <el-option v-for="status in statusesArray" :label="statusLabel(status)" :value="status" :key="status"></el-option>
         </el-select>
 
@@ -32,15 +32,15 @@
           <el-option v-for="user in usersArray" :label="user.name" :value="user.name" :key="user._id"></el-option>
         </el-select> -->
 
-        <FormItemSelect v-if="activeTab === 'leads' && usersArray.length > 0" v-model="selectedUsers" labelKey="name" valueKey="name" :multipleMode="true" placeholder="Лидорубы" :options="usersArray" />
+        <FormItemSelect v-if="activeTab !== 'another' && usersArray.length > 0" v-model="selectedUsers" labelKey="name" valueKey="name" :multipleMode="true" placeholder="Лидорубы" :options="usersArray" />
 
-        <el-select v-if="activeTab === 'leads'" v-model="filterOkk" placeholder="Статус ОКК">
+        <el-select v-if="activeTab !== 'another'" v-model="filterOkk" placeholder="Статус ОКК">
           <!-- <el-option label="все" value="all"></el-option> -->
           <el-option label="Целевые" :value="true"></el-option>
           <el-option label="Нецелевые" :value="false"></el-option>
         </el-select>
 
-        <el-select v-if="activeTab === 'leads'" v-model="filterUnique" placeholder="Уникальность">
+        <el-select v-if="activeTab !== 'another'" v-model="filterUnique" placeholder="Уникальность">
           <!-- <el-option label="все" value="all"></el-option> -->
           <el-option label="уникальные" :value="true"></el-option>
           <el-option label="повторные" :value="false"></el-option>
@@ -142,8 +142,26 @@
             <Pagination :tableData="leadsTableData" :rowsInPage="rowsInPage" @page-change="handlePageChange"></Pagination>
           </div>
         </el-tab-pane>
+
+        <el-tab-pane label="Лиды после сверки" name="afterSync">
+          <div class="table-data">
+            <el-table :data="currentData" class="leads-table" style="width: 100%">
+              <el-table-column label="Лид / Контакт" min-width="190"><template #default="{ row }"><div class="lead-cell"><strong>{{ renderPhoneNumber(row.phone) }}</strong><span>{{ row.date }}</span></div></template></el-table-column>
+              <el-table-column label="Лидоруб и база" min-width="190"><template #default="{ row }"><div class="lead-cell"><strong>{{ row.userName || '—' }}</strong><span>{{ row.leadProject || 'Без базы' }}</span></div></template></el-table-column>
+              <el-table-column label="Брокер и цена" min-width="180"><template #default="{ row }"><div class="lead-cell"><strong>{{ row.broker || '—' }}</strong><span>Сумма офферов: {{ getOffersTotal(row) }} ₽</span></div></template></el-table-column>
+              <el-table-column label="Статус" width="200"><template #default="{ row }"><el-tag :type="getTypeOfBadge(row.residenceStatus)" effect="dark">{{ statusLabel(row.residenceStatus) }}</el-tag></template></el-table-column>
+              <el-table-column v-if="rankName === 'admin'" label="Кол-во холдов" prop="countHold" width="140" />
+              <el-table-column v-if="rankName === 'admin'" label="Действия" width="150" fixed="right">
+                <template #default="{ row }">
+                  <el-button size="small" @click="openInfoModalLead(row)"><el-icon><Edit /></el-icon> Оферы / лидоруб</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+            <Pagination :tableData="searchedLeads" :rowsInPage="rowsInPage" @page-change="handlePageChange" />
+          </div>
+        </el-tab-pane>
   
-        <el-tab-pane :disabled="true" v-if="rankName === 'admin'" label="Ручные лиды" name="another">
+        <el-tab-pane disabled label="Ручные лиды" name="another">
             <p style="margin-top: 10px; marign-bottom: 10px">посмотреть те лиды которые создали вручную и удалить дубли или тестовые</p>
             <el-table :data="handCurrentLeads" style="width: 100%">
                 <el-table-column prop="date" label="Дата"></el-table-column>
@@ -176,10 +194,18 @@
     </div>
 
     <el-dialog title="Информация о системном лиде" v-model="isShowModalLeadInfo" width="760px" class="lead-info-dialog">
+      <el-form v-if="isShowLeadObjectToModal?.createdAfterSync" label-position="top" class="offer-card-form after-sync-lead-editor">
+        <div class="offer-edit-fields">
+          <el-form-item label="Дата лида"><el-date-picker v-model="isShowLeadObjectToModal.date" type="date" value-format="YYYY-MM-DD" format="DD.MM.YYYY" /></el-form-item>
+          <el-form-item label="Лидоруб"><el-select v-model="isShowLeadObjectToModal.userName" filterable placeholder="Выберите лидоруб"><el-option v-for="user in usersArray" :key="user._id" :label="user.name" :value="user.name" /></el-select></el-form-item>
+          <el-form-item label="Брокер"><el-select v-model="isShowLeadObjectToModal.broker" filterable allow-create><el-option v-for="broker in brokersList" :key="broker.name" :label="broker.name" :value="broker.name" /></el-select></el-form-item>
+          <el-form-item label="Количество холдов"><el-input-number v-model="isShowLeadObjectToModal.countHold" :min="0" :precision="0" /></el-form-item>
+        </div>
+      </el-form>
       <div class="offer-summary"><strong>С этого лида было переведено:</strong><strong>Итого: {{ totalOfferPrice.toLocaleString('ru-RU') }} ₽</strong></div>
       <div v-if="!leadUpdatedLoading" class="offers-editor">
         <el-card v-for="(item, index) in isShowLeadObjectToModal.offersList" :key="index" class="offer-edit-card" shadow="never">
-          <template v-if="isOfferEditing(index)">
+          <template v-if="isOfferEditing(index) && !isShowLeadObjectToModal.createdAfterSync">
             <el-form label-position="top" class="offer-card-form">
               <div class="offer-edit-head">
                 <el-form-item label="Оффер"><el-input v-model="item.offerName" placeholder="Название оффера" /></el-form-item>
@@ -196,7 +222,7 @@
             </el-form>
           </template>
           <template v-else>
-            <div class="offer-read-top"><strong>{{ item.offerName || 'Без названия' }}</strong><div class="offer-read-actions"><strong>{{ Number(item.price || 0).toLocaleString('ru-RU') }} ₽</strong><el-button v-if="rankName === 'admin'" circle class="offer-edit-button" aria-label="Редактировать оффер" title="Редактировать" @click="toggleOfferEditing(index)"><el-icon><Edit /></el-icon></el-button><el-button v-if="rankName === 'admin'" circle class="offer-delete" aria-label="Удалить оффер" title="Удалить" @click="removeOffer(index)"><el-icon><Delete /></el-icon></el-button></div></div>
+            <div class="offer-read-top"><strong>{{ item.offerName || 'Без названия' }}</strong><div class="offer-read-actions"><el-input v-if="isShowLeadObjectToModal.createdAfterSync" v-model="item.price" type="number" aria-label="Цена офера" style="width:130px" /><strong v-else>{{ Number(item.price || 0).toLocaleString('ru-RU') }} ₽</strong><el-button v-if="rankName === 'admin' && !isShowLeadObjectToModal.createdAfterSync" circle class="offer-edit-button" aria-label="Редактировать оффер" title="Редактировать" @click="toggleOfferEditing(index)"><el-icon><Edit /></el-icon></el-button><el-button v-if="rankName === 'admin' && !isShowLeadObjectToModal.createdAfterSync" circle class="offer-delete" aria-label="Удалить оффер" title="Удалить" @click="removeOffer(index)"><el-icon><Delete /></el-icon></el-button></div></div>
             <div class="offer-read-meta"><span>Брокер: {{ item.broker || '—' }}</span><span>Статус резиденции: <el-tag size="small" :type="getOfferStatus(item.status).type">{{ getOfferStatus(item.status).label }}</el-tag></span></div>
           </template>
         </el-card>
@@ -397,7 +423,8 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
     computed: {
       searchedLeads() {
         const query = this.phoneSearch.trim().toLowerCase()
-        return query ? this.leadsTableData.filter(lead => `${lead.phone || ''} ${lead.userName || ''}`.toLowerCase().includes(query)) : this.leadsTableData
+        const selected = this.leadsTableData.filter(lead => this.activeTab === 'afterSync' ? lead.createdAfterSync : !lead.createdAfterSync)
+        return query ? selected.filter(lead => `${lead.phone || ''} ${lead.userName || ''}`.toLowerCase().includes(query)) : selected
       },
       hasActiveFilters() {
         return !!this.phoneSearch || !!this.selectedStatuses?.length || !!this.selectedUsers?.length || this.filterOkk !== null || this.filterUnique !== null || this.gte !== dayjs().format('YYYY-MM-DD') || this.lte !== dayjs().format('YYYY-MM-DD')
@@ -489,6 +516,8 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
             this.fetchLeads()
         } else if (tab.name === 'another') {
             this.fetchLeads()
+        } else if (tab.name === 'afterSync') {
+            this.updateCurrentData(1, this.rowsInPage)
         }
       },
       async deleteLead(lead) {
@@ -711,6 +740,8 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
   .offer-edit-head .el-form-item { margin-bottom:12px; }
   .offer-card-actions { display:flex; gap:6px; margin-bottom:12px; }
   .offer-edit-fields { display:grid; grid-template-columns:25fr 45fr 30fr; gap:12px; }
+  .after-sync-lead-editor .offer-edit-fields { grid-template-columns:repeat(4,minmax(0,1fr)); align-items:end; }
+  .after-sync-lead-editor .el-select, .after-sync-lead-editor .el-date-editor, .after-sync-lead-editor .el-input-number { width:100%; }
   .offer-edit-fields .el-form-item { min-width:0; margin-bottom:0; }
   .offer-edit-fields .el-select { width:100%; }
   .offer-card-form .el-input__wrapper, .offer-card-form .el-select__wrapper { min-height:38px; border-radius:8px; }
@@ -718,7 +749,8 @@ import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
   .offer-delete:hover { color:var(--el-color-danger); border-color:var(--el-color-danger); }
   .offer-dialog-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:14px; border-top:1px solid var(--el-border-color-lighter); }
   .offer-footer-right { display:flex; justify-content:flex-end; gap:8px; margin-left:auto; }
-  .offer-summary { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+  .after-sync-lead-editor { margin-bottom:22px; }
+  .offer-summary { display:flex; width:100%; clear:both; justify-content:space-between; align-items:center; gap:12px; margin:18px 0 14px; }
   .lead-info-dialog .el-dialog__header { padding:16px 24px; border-bottom:1px solid var(--el-border-color-lighter); }
   .lead-info-dialog .el-dialog__body { padding:18px 24px; }
   .lead-info-dialog .el-dialog__footer { padding:0 24px 18px; }

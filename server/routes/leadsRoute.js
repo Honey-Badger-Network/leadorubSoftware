@@ -179,12 +179,15 @@ router.post('/api/leads/offers/edit', async (req, res) => {
         let { leadObject } = req.body
 
         const updatedLead = { ...leadObject }
-        delete updatedLead._id
+        const leadId = updatedLead._id
 
         let newLeadPrice = 0
         let newLeadHoldCount = 0
 
+        const oldLead = await leadsModel.findById(leadId).lean()
+        if (!oldLead) return res.status(404).json({ msg: 'Лид не найден' })
         let editedLeadDate = dayjs(updatedLead.date).format('YYYY-MM-DD')
+        const selectedUserId = updatedLead.userName ? await getUserIdByName(updatedLead.userName) : null
 
         updatedLead.offersList.forEach((offer) => {
             if (['hold', 'confirmed', 'refused'].includes(offer.status)) {
@@ -194,18 +197,26 @@ router.post('/api/leads/offers/edit', async (req, res) => {
             }
         })
 
+        const countHold = updatedLead.createdAfterSync ? Math.max(0, Number(updatedLead.countHold) || 0) : newLeadHoldCount
+
         const resultByUpdateLeadOffers = await leadsModel.findOneAndUpdate(
-            { phone: updatedLead.phone, date: updatedLead.date },
+            { _id: leadId },
             { 
                 $set: {
                     price: newLeadPrice,
                     offersList: updatedLead.offersList,
-                    countHold: newLeadHoldCount
+                    countHold,
+                    broker: updatedLead.broker,
+                    date: editedLeadDate,
+                    userName: updatedLead.userName,
+                    ...(selectedUserId ? { user: selectedUserId } : {}),
+                    residenceStatus: updatedLead.residenceStatus
                 } 
             }
         )
 
-        let updateStatsSalary = await setUsersStatsToDB(editedLeadDate, editedLeadDate)
+        const datesToRebuild = new Set([oldLead.date, editedLeadDate].filter(Boolean))
+        for (const date of datesToRebuild) await setUsersStatsToDB(date, date)
 
         res.status(200).json({
             result: resultByUpdateLeadOffers 

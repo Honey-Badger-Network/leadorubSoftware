@@ -9,6 +9,7 @@ const leadsModel = new Schema({
     phone: String,
     audioArray: Array,
     residenceStatus: String,
+    createdAfterSync: { type: Boolean, default: false },
     isResidence: { type: Boolean, default: false },
     countOffers: { type: Number, default: 0 },
     lastResidenceSyncId: Schema.Types.ObjectId,

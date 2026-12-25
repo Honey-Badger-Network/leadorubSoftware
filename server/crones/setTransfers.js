@@ -74,6 +74,7 @@ async function setTransfersToDB(gte, lte) {
             broker: offer.broker,
             price: Number(offer.price || 0),
             residenceStatus: offer.status,
+            createdAfterSync: true,
             isResidence: true,
             countHold: 1,
             leadSalaryPrice: 0,
