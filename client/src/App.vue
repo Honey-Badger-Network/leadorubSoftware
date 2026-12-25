@@ -237,19 +237,6 @@ export default {
           path: '/tokens',
           icon: markRaw(Key),
           condition: () => this.rankName === 'admin'
-        },
-        {
-          label: 'История сверок',
-          path: '/residence-sync-history',
-          icon: markRaw(Clock),
-          condition: () => this.rankName === 'admin'
-        },
-        {
-          label: 'Сверка резиденции',
-          path: '/residence-reconciliation',
-          icon: markRaw(DocumentChecked),
-          condition: () => this.rankName === 'admin',
-          disabled: true
         }
         // {
         //   label: 'Сверка',

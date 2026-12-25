@@ -13,7 +13,6 @@ const { setBonusesDataCron } = require('./crones/setBonuses.js')
 const { setBasesStatsCrone } = require('./crones/setBasesStats.js')
 const { setCallsProjectsCron } = require('./crones/setCallsProjects.js')
 const { setUpdateTokensValues } = require('./crones/updateTokens.js')
-const { setResidenceSyncCrone } = require('./crones/syncResidenceWeek.js')
 
 const usersRoute = require('./routes/usersRoute.js')
 const leadsRoute = require('./routes/leadsRoute.js')
@@ -98,7 +97,6 @@ async function startConnectToDB() {
     try {
         const uri = `mongodb://${MONGO_USER}:${MONGO_PASS}@${MONGO_URL}:${MONGO_PORT}/${DATABASE_NAME}?authSource=admin`;
         await mongoose.connect(uri);
-        setResidenceSyncCrone()
         setUpdateTokensValues()
         setBasesStatsCrone()
         setCallsProjectsCron()
