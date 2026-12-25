@@ -68,6 +68,7 @@
           { index: '01', value: 'updateSalary', title: 'Обновить зарплатную', description: 'Пересчитать показатели и выплаты' },
           { index: '02', value: 'updateLeads', title: 'Обновить лиды', description: 'Синхронизировать данные по лидам' },
           { index: '03', value: 'updateBonuses', title: 'Обновить бонусы', description: 'Актуализировать начисленные бонусы' }
+          ,{ index: '04', value: 'updateTransfers', title: 'Обновить переводы', description: 'Загрузить лиды и холды из интеграций' }
         ]
       }
     },
@@ -78,13 +79,15 @@
 
           this.isLoading = true
 
-          const response = await this.$store.dispatch('getDataList', {
-            col: 'api/salary/updateInfo',
-            params: {
-              gte: this.gte,
-              mode: mode
-            }
-          })
+          const response = mode === 'updateTransfers'
+            ? await this.$store.dispatch('createDataList', {
+                col: 'api/transfers/sync',
+                data: { date: this.gte }
+              })
+            : await this.$store.dispatch('getDataList', {
+                col: 'api/salary/updateInfo',
+                params: { gte: this.gte, mode }
+              })
 
           ElMessage({
             // message: `Статистика юзеров обновилась за ${dayjs(this.gte).format('YYYY-MM-DD')}`,
@@ -180,7 +183,7 @@
 
 .admin-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 

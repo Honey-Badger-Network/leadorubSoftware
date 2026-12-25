@@ -7,7 +7,7 @@ const dotenv = require('dotenv')
 const session = require('express-session')
 const cors = require('cors');
 
-const { setTransfersCrone } = require('./crones/setTransfers.js')
+const { setSourceHoldCrone } = require('./crones/sourceHoldSync.js')
 const { setUsersStatsCrone } = require('./crones/setUsersStats.js')
 const { setBonusesDataCron } = require('./crones/setBonuses.js')
 const { setBasesStatsCrone } = require('./crones/setBasesStats.js')
@@ -28,7 +28,6 @@ const callsProjectsConfigRoute = require('./routes/callsProjectsConfigRoute.js')
 const tokensRoute = require('./routes/tokensRoute.js')
 
 setBonusesDataCron()
-setTransfersCrone()
 setUsersStatsCrone()
 
 dotenv.config()
@@ -97,6 +96,7 @@ async function startConnectToDB() {
     try {
         const uri = `mongodb://${MONGO_USER}:${MONGO_PASS}@${MONGO_URL}:${MONGO_PORT}/${DATABASE_NAME}?authSource=admin`;
         await mongoose.connect(uri);
+        setSourceHoldCrone()
         setUpdateTokensValues()
         setBasesStatsCrone()
         setCallsProjectsCron()

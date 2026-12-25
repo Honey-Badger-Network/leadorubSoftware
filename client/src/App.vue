@@ -197,7 +197,7 @@ export default {
           condition: () => this.rankName === 'admin',
         },
         {
-          label: 'Трансферы',
+          label: 'Переводы',
           path: '/transfers',
           icon: markRaw(List),
           condition: () => this.rankName === 'admin'

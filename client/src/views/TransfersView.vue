@@ -1,128 +1,95 @@
 <template>
-    <PageHeader
-        eyebrow="Передача лидов"
-        title="Трансферы"
-        description="История попыток передачи лидов и результат каждого соединения."
-    />
-
-    <PagePanel
-        eyebrow="Период"
-        title="Фильтр трансферов"
-        description="Выберите диапазон дат для загрузки истории."
-    >
-    <div class="input-container">
-        <el-input v-model="gte" type="date" class="input-my"></el-input>
-        <el-input v-model="lte" type="date" class="input-my"></el-input>
-        <el-button type="primary" class="input-my-btn" @click="fetchSkorozvonTransfers">Применить</el-button>
-    </div>
+  <div class="transfers-page">
+    <PageHeader eyebrow="База данных" title="Переводы" description="Лиды источников и оферы из резиденции." />
+    <PagePanel compact class="transfers-filter-panel">
+      <div class="transfers-filters">
+        <el-date-picker v-model="dateRange" type="daterange" range-separator="—" start-placeholder="С даты" end-placeholder="По дату" format="DD.MM.YYYY" value-format="YYYY-MM-DD" />
+        <el-input v-if="activeTab === 'leads'" v-model="leadSearch" clearable placeholder="Поиск лидов: телефон или проект" @keyup.enter="fetchActiveTab" />
+        <el-input v-else v-model="holdSearch" clearable placeholder="Поиск холдов: офер, брокер или статус" @keyup.enter="fetchActiveTab" />
+        <el-button type="primary" @click="fetchActiveTab">Применить</el-button>
+      </div>
     </PagePanel>
-
-    <PagePanel
-        eyebrow="Результаты"
-        title="История трансферов"
-        description="Попытки передачи, длительность соединения и итоговый статус."
-    >
-    <div v-if="!isLoadingData">
-        <el-table :data="transfersList">
-            <el-table-column prop="phone" label="Телефон"></el-table-column>
-            <el-table-column prop="user" label="Сотрудник"></el-table-column>
-            <el-table-column prop="broker" label="Брокер"></el-table-column>
-            <el-table-column prop="countCallsByBroker" label="Звонки"></el-table-column>
-            <el-table-column prop="date" label="Дата"></el-table-column>
-            <el-table-column prop="isAttemptTransfer" label="Попытка">
-                <template #default="{ row }">
-                    <el-tag :type="row.isAttemptTransfer === 't' ? 'primary' : 'warning'" round>
-                        {{ row.isAttemptTransfer === 't' ? 'Перевод' : 'Обрыв' }}
-                    </el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column prop="isSuccessTransfer" label="Результат">
-                <template #default="{ row }">
-                    <el-tag :type="row.isSuccessTransfer ? 'success' : 'danger'" round>
-                        {{ row.isSuccessTransfer ? 'Успешно' : 'Не состоялся' }}
-                    </el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column prop="seconds" label="Длительность">
-                <template #default="{ row }">
-                    <strong>{{ row.seconds }} сек.</strong>
-                </template>
-            </el-table-column>
-            <el-table-column prop="time" label="Время"></el-table-column>
-        </el-table>
-    </div>
-
-    <div v-if="isLoadingData" style="margin-top: 20px;">
-        <el-skeleton :rows="4"></el-skeleton>
-    </div>
+    <PagePanel title="Список переводов" class="transfers-results">
+      <el-tabs v-model="activeTab" @tab-change="fetchActiveTab">
+        <el-tab-pane label="Лиды" name="leads">
+          <el-table v-loading="loading" :data="leads" row-key="_id" class="transfers-table">
+            <el-table-column prop="date" label="Дата" width="125" />
+            <el-table-column prop="time" label="Время" width="115" />
+            <el-table-column prop="phone" label="Телефон" min-width="160" />
+            <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || 'Не найден' }}</template></el-table-column>
+            <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || '—' }}</template></el-table-column>
+            <el-table-column prop="leadProject" label="Проект" min-width="180" />
+            <el-table-column label="Уникальность" width="135"><template #default="{ row }"><el-tag :type="row.isUnique ? 'success' : 'warning'">{{ row.isUnique ? 'Уникальный' : 'Повтор' }}</el-tag></template></el-table-column>
+            <el-table-column label="Состояние уникальности" prop="uniqueState" min-width="190" />
+            <el-table-column label="Последний звонок" min-width="150"><template #default="{ row }">{{ row.lastPhoneCalled === 'first' ? 'Первый лид' : row.lastPhoneCalled || '—' }}</template></el-table-column>
+            <el-table-column label="Цена лида" width="130" align="right"><template #default="{ row }">{{ Number(row.leadSalaryPrice || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
+            <el-table-column label="ОКК" width="120"><template #default="{ row }"><el-tag :type="row.statusOKK ? 'success' : 'info'">{{ row.statusOKK ? 'Целевой' : 'Не проверен' }}</el-tag></template></el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="Холды" name="holds">
+          <el-table v-loading="loading" :data="holds" row-key="_id" class="transfers-table">
+            <el-table-column prop="offerName" label="Офер" min-width="220" />
+            <el-table-column label="Дата и время" width="190"><template #default="{ row }">{{ formatDateTime(row.startedAt) }}</template></el-table-column>
+            <el-table-column prop="broker" label="Брокер" min-width="180" />
+            <el-table-column label="Статус" width="150"><template #default="{ row }"><el-tag :type="holdStatusType(row.residenceStatus)">{{ row.residenceStatus }}</el-tag></template></el-table-column>
+            <el-table-column label="Цена" width="140" align="right"><template #default="{ row }">{{ Number(row.price || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
+            <el-table-column label="Лид" min-width="170"><template #default="{ row }">{{ row.lead?.phone || 'Не найден' }}</template></el-table-column>
+            <el-table-column label="Дата лида" width="125"><template #default="{ row }">{{ row.lead?.date || '—' }}</template></el-table-column>
+            <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || row.lead?.lidorub?.name || 'Не найден' }}</template></el-table-column>
+            <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || row.lead?.lidorub?.rankName || '—' }}</template></el-table-column>
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
     </PagePanel>
-
+  </div>
 </template>
 
-<style>
-
-.input-container {
-    display: flex;
-    flex-direction: row;
-}
-
-.input-my {
-    width: 220px;
-}
-
-.input-my-btn {
-    width: auto;
-    margin-top: 0;
-}
-
-@media (max-width: 480px) {
-
-    .input-my {
-        width: 100%;
-    }
-
-    .input-my-btn {
-        width: 100%;
-    }
-
-}
-
-</style>
-
 <script>
+import dayjs from 'dayjs'
 
-    import dayjs from 'dayjs'
-
-    export default {
-        data() {
-            return {
-                gte: dayjs(new Date).format('YYYY-MM-DD'),
-                lte: dayjs(new Date).format('YYYY-MM-DD'),
-                transfersList: [],
-                isLoadingData: false
-            }
-        },
-        methods: {
-            async fetchSkorozvonTransfers() {
-                try {
-                    this.isLoadingData = true
-                    const response = await this.$store.dispatch('getDataList', {
-                        col: 'api/skorozvon/allTransfers',
-                        params: {
-                            gte: this.gte,
-                            lte: this.lte
-                        }
-                    })
-                    this.transfersList = response.data
-                    this.isLoadingData = false
-                } catch (e) {
-                    console.log(e.message)
-                }
-            }
-        },
-        async beforeMount() {
-            await this.fetchSkorozvonTransfers()
-        }
+export default {
+  data() {
+    const today = dayjs().format('YYYY-MM-DD')
+    return { activeTab: 'leads', gte: today, lte: today, leadSearch: '', holdSearch: '', leads: [], holds: [], loading: false }
+  },
+  computed: {
+    dateRange: {
+      get() { return [this.gte, this.lte] },
+      set(value) { this.gte = value?.[0] || ''; this.lte = value?.[1] || '' }
     }
-
+  },
+  methods: {
+    async fetchActiveTab() {
+      if (!this.gte || !this.lte) return
+      this.loading = true
+      try {
+        const isLeads = this.activeTab === 'leads'
+        const response = await this.$store.dispatch('getDataList', {
+          col: isLeads ? 'api/transfers/leads' : 'api/transfers/holds',
+          params: { gte: this.gte, lte: this.lte, search: isLeads ? this.leadSearch : this.holdSearch }
+        })
+        if (isLeads) this.leads = response.leads || []
+        else this.holds = response.holds || []
+      } catch (error) {
+        console.error('Ошибка загрузки переводов:', error)
+      } finally { this.loading = false }
+    },
+    formatDateTime(value) {
+      return value ? dayjs(value).format('DD.MM.YYYY HH:mm') : '—'
+    },
+    holdStatusType(status) {
+      return ({ invalid: 'danger', hold: 'success', breaked: 'primary', created: 'info', confirmed: 'warning' })[status] || 'info'
+    }
+  },
+  mounted() { this.fetchActiveTab() }
+}
 </script>
+
+<style scoped>
+.transfers-page { display:flex; flex-direction:column; gap:14px; }
+.transfers-filter-panel { padding:16px 20px !important; }
+.transfers-filters { display:grid; grid-template-columns:minmax(280px, 1fr) minmax(280px, 1.4fr) auto; gap:10px; align-items:center; }
+.transfers-filters :deep(.el-input__wrapper), .transfers-filters :deep(.el-select__wrapper), .transfers-filters :deep(.el-button) { min-height:38px; height:38px; border-radius:8px; }
+.transfers-table { width:100%; }
+@media (max-width:760px) { .transfers-filters { grid-template-columns:1fr; } }
+</style>

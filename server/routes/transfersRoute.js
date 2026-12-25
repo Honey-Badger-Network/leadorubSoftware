@@ -6,10 +6,55 @@ const dotenv = require('dotenv')
 const { Router } = require('express');
 
 const transfersModel = require('../models/transfersModel.js')
+const LeadSource = require('../models/leadSourceModel')
+const Hold = require('../models/holdModel')
+const { runSourceHoldSync } = require('../crones/sourceHoldSync')
 
 const { getUserIdByName } = require('../services/usersService.js')
 
 const router = Router()
+
+router.post('/api/transfers/sync', async (req, res) => {
+    const date = String(req.body?.date || '')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !dayjs(date).isValid() || dayjs(date).format('YYYY-MM-DD') !== date) {
+        return res.status(400).json({ msg: 'Укажите дату в формате YYYY-MM-DD' })
+    }
+    try {
+        const result = await runSourceHoldSync(new Date(`${date}T12:00:00`))
+        res.json({ msg: `Крон лидов и холдов выполнен за ${date}`, result })
+    } catch (error) {
+        res.status(500).json({ msg: error.message })
+    }
+})
+
+router.get('/api/transfers/leads', async (req, res) => {
+    try {
+        const { gte, lte, search = '' } = req.query
+        const filter = { date: { $gte: gte, $lte: lte } }
+        if (search.trim()) {
+            const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+            filter.$or = [{ phone: regex }, { leadProject: regex }]
+        }
+        const leads = await LeadSource.find(filter).populate('lidorub', 'name rankName').sort({ date: -1, time: -1 }).lean()
+        res.json({ leads })
+    } catch (error) { res.status(500).json({ msg: error.message }) }
+})
+
+router.get('/api/transfers/holds', async (req, res) => {
+    try {
+        const { gte, lte, search = '' } = req.query
+        const filter = { startedAt: { $gte: new Date(`${gte}T00:00:00`), $lte: new Date(`${lte}T23:59:59.999`) } }
+        if (search.trim()) {
+            const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+            filter.$or = [{ offerName: regex }, { broker: regex }, { residenceStatus: regex }]
+        }
+        const holds = await Hold.find(filter)
+            .populate('lidorub', 'name rankName')
+            .populate({ path: 'lead', populate: { path: 'lidorub', select: 'name rankName' } })
+            .sort({ startedAt: -1 }).lean()
+        res.json({ holds })
+    } catch (error) { res.status(500).json({ msg: error.message }) }
+})
 
 router.post('/api/transfers/create', async (req, res) => {
     try {
