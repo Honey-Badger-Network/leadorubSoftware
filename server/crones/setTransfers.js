@@ -52,19 +52,22 @@ async function setTransfersToDB(gte, lte) {
         // получение лидов из резиденции за 7дней назад - сегодня
         const leadsInResidenceToSevedDays = await getLeadsOnePhone(dayjs(gte).subtract(7, 'day').format('YYYY-MM-DD'), lte, lead.phone)
 
-        const existingOffers = [...(lead.offersList || [])]
+        const existingOfferNames = new Set((lead.offersList || []).map(offer => offer.offerName))
         const holdOffers = (leadsInResidenceToSevedDays?.offersList || []).filter(offer =>
           ['hold', 'confirmed'].includes(offer.status)
+          && !existingOfferNames.has(offer.offerName)
         )
 
         for (const offer of holdOffers) {
-          const alreadyStored = existingOffers.some(existing => existing.offerName === offer.offerName)
-          if (alreadyStored || !offer.startedAt) continue
+          if (!offer.startedAt) continue
 
           const offerDate = dayjs(offer.startedAt).format('YYYY-MM-DD')
           if (!dayjs(offerDate, 'YYYY-MM-DD', true).isValid()) continue
           const generatedPhone = `${lead.phone} MS`
-          const residenceOfferKey = JSON.stringify([String(lead.phone), offerDate, String(offer.offerName || '')])
+          const residenceOfferKey = JSON.stringify([
+            String(lead.phone), offerDate, String(offer.offerName || ''),
+            String(offer.startedAt), String(offer.broker || '')
+          ])
 
           const newLeadInfo = {
             date: offerDate,
@@ -96,7 +99,7 @@ async function setTransfersToDB(gte, lte) {
           const alreadyCreated = await leadsModel.exists({
             date: offerDate,
             phone: generatedPhone,
-            'offersList.offerName': offer.offerName
+            offersList: { $elemMatch: { offerName: offer.offerName, startedAt: offer.startedAt, broker: offer.broker || '' } }
           })
           if (alreadyCreated) continue
 
@@ -107,7 +110,6 @@ async function setTransfersToDB(gte, lte) {
               { upsert: true }
             )
             console.log('Создан новый лид из hold-офера:', newLeadInfo)
-            existingOffers.push(offer)
           } catch (error) {
             if (error.code !== 11000) throw error
             console.log('Дубликат hold-офера пропущен:', residenceOfferKey)
