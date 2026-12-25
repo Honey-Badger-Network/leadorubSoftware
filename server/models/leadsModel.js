@@ -1,6 +1,7 @@
 const { Schema, model } = require('mongoose');
 
 const leadsModel = new Schema({
+    residenceOfferKey: { type: String, unique: true, sparse: true },
     date: String,
     time: String,
     broker: String,
@@ -39,6 +40,7 @@ const leadsModel = new Schema({
     offersList: {
         type: [{
             offerName: String,
+            startedAt: String,
             broker: String,
             price: Number,
             status: String,

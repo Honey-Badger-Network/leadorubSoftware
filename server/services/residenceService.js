@@ -166,6 +166,7 @@ async function getLeadsOnePhone(gte, lte, phone) {
 
                 residenceInfo.offersList.push({
                     offerName: item?.offerId?.name ?? '',
+                    startedAt: dayjs(item.startedAt).format('YYYY-MM-DD'),
                     broker: item?.userId?.name ?? '',
                     price: item?.price?.offer,
                     status: item?.status ?? 'created',
@@ -177,6 +178,7 @@ async function getLeadsOnePhone(gte, lte, phone) {
                 
                 residenceInfo.offersList.push({
                     offerName: item?.offerId?.name ?? '',
+                    startedAt: dayjs(item.startedAt).format('YYYY-MM-DD'),
                     broker: item?.userId?.name ?? '',
                     price: allowedHolds.includes(item.status) ? item?.price?.offer : 0,
                     status: item?.status ?? 'created',

@@ -38,6 +38,83 @@ async function setTransfersToDB(gte, lte) {
       const speedCallsLeads = await getSpeedCallsDataLeads(gte, lte)
       const usersList = await getAllUsers()
 
+
+      // получение лидов из своей БД 7 дней назад
+      const leadsSevenDaysAgo = await leadsModel.find({
+        date: {
+          $gte: dayjs(gte).subtract(7, 'day').format('YYYY-MM-DD'),
+          $lte: dayjs(lte).subtract(7, 'day').format('YYYY-MM-DD')
+        }
+      })
+
+
+      for (let lead of leadsSevenDaysAgo) {
+        // получение лидов из резиденции за 7дней назад - сегодня
+        const leadsInResidenceToSevedDays = await getLeadsOnePhone(dayjs(gte).subtract(7, 'day').format('YYYY-MM-DD'), lte, lead.phone)
+
+        const existingOffers = [...(lead.offersList || [])]
+        const holdOffers = (leadsInResidenceToSevedDays?.offersList || []).filter(offer =>
+          ['hold', 'confirmed'].includes(offer.status)
+        )
+
+        for (const offer of holdOffers) {
+          const alreadyStored = existingOffers.some(existing => existing.offerName === offer.offerName)
+          if (alreadyStored || !offer.startedAt) continue
+
+          const offerDate = dayjs(offer.startedAt).format('YYYY-MM-DD')
+          if (!dayjs(offerDate, 'YYYY-MM-DD', true).isValid()) continue
+          const generatedPhone = `${lead.phone} MS`
+          const residenceOfferKey = JSON.stringify([String(lead.phone), offerDate, String(offer.offerName || '')])
+
+          const newLeadInfo = {
+            date: offerDate,
+            time: dayjs(offer.startedAt).format('HH:mm:ss'),
+            phone: generatedPhone,
+            residenceOfferKey,
+            broker: offer.broker,
+            price: Number(offer.price || 0),
+            residenceStatus: offer.status,
+            isResidence: true,
+            countHold: 1,
+            leadSalaryPrice: 0,
+            countOffers: 1,
+            offersList: [{ ...offer }],
+            user: lead.user,
+            userName: lead.userName,
+            leadProject: lead.leadProject,
+            statusOKK: false,
+            selfLead: lead.selfLead,
+            selfLeadName: lead.selfLeadName,
+            isEdited: false,
+            commentOKK: 'Лид создан автоматически после модуля сверки',
+            isUniquePhone: lead.isUniquePhone,
+            lastPhoneCalled: lead.lastPhoneCalled,
+            audioArray: []
+          }
+
+          const alreadyCreated = await leadsModel.exists({
+            date: offerDate,
+            phone: generatedPhone,
+            'offersList.offerName': offer.offerName
+          })
+          if (alreadyCreated) continue
+
+          try {
+            await leadsModel.updateOne(
+              { residenceOfferKey },
+              { $setOnInsert: newLeadInfo },
+              { upsert: true }
+            )
+            console.log('Создан новый лид из hold-офера:', newLeadInfo)
+            existingOffers.push(offer)
+          } catch (error) {
+            if (error.code !== 11000) throw error
+            console.log('Дубликат hold-офера пропущен:', residenceOfferKey)
+          }
+        }
+      }
+
+
       console.log('started transfers cron')
   
       if (!Array.isArray(leadsToDate)) {
