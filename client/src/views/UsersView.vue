@@ -85,8 +85,8 @@
     </el-dialog>
 
 
-    <el-dialog title="Редактировать пользователя" v-model="isShowModalEditUser" width="470px" class="edit-user-dialog">
-      <el-form :model="editedUser" label-position="top" class="edit-user-form">
+    <el-dialog title="Редактировать пользователя" v-model="isShowModalEditUser" width="470px" class="edit-user-dialog" @close="clearEditUser">
+      <el-form v-if="editedUser" :model="editedUser" label-position="top" class="edit-user-form">
         <el-form-item label="Логин" prop="email">
           <el-input v-model="editedUser.email"></el-input>
         </el-form-item>
@@ -100,9 +100,9 @@
             </el-select>
         </el-form-item>
         <el-form-item label="Пароль" prop="password">
-          <el-input v-model="editedUser.password" :type="showEditPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Оставьте пустым, чтобы сохранить пароль">
+          <el-input v-model="editedUser.password" :type="showEditPassword ? 'text' : 'password'" :disabled="loadingEditPassword" autocomplete="new-password" :placeholder="loadingEditPassword ? 'Загрузка пароля…' : 'Введите новый пароль'">
             <template #suffix>
-              <el-button text class="password-action" :aria-label="showEditPassword ? 'Скрыть пароль' : 'Показать пароль'" @click="showEditPassword = !showEditPassword"><el-icon><View v-if="!showEditPassword" /><Hide v-else /></el-icon></el-button>
+              <el-button text class="password-action" :disabled="loadingEditPassword" :aria-label="showEditPassword ? 'Скрыть пароль' : 'Показать пароль'" @click="showEditPassword = !showEditPassword"><el-icon><View v-if="!showEditPassword" /><Hide v-else /></el-icon></el-button>
             </template>
           </el-input>
         </el-form-item>
@@ -110,7 +110,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button class="cancel-button" @click="isShowModalEditUser = false">Отмена</el-button>
-          <el-button class="brand-button" @click="saveUser">Сохранить</el-button>
+          <el-button class="brand-button" :disabled="loadingEditPassword" @click="saveUser">Сохранить</el-button>
         </div>
       </template>
     </el-dialog>
@@ -218,6 +218,8 @@
                 rankFilter: '',
                 ranksNamesArray: ['holdorub', 'leadorub', 'admin'],
                 editedUser: null,
+                originalEditPassword: '',
+                loadingEditPassword: false,
                 isShowModalEditUser: false,
                 visibleModalCreateUser: false,
                 showCreatePassword: false,
@@ -337,10 +339,34 @@
                     ElMessage({ message: `Ошибка удаления пользователя: ${e.message}`, type: 'error' })
                 }
             },
-            editUser(userObject) {
+            async editUser(userObject) {
                 this.editedUser = { ...userObject, password: '' }
+                const draft = this.editedUser
+                this.originalEditPassword = ''
                 this.showEditPassword = false
+                this.loadingEditPassword = true
                 this.isShowModalEditUser = true
+
+                try {
+                    const { password } = await this.$store.dispatch('getDataList', {
+                        col: `api/users/${userObject._id}/password`
+                    })
+                    if (this.editedUser !== draft || !this.isShowModalEditUser) return
+                    this.originalEditPassword = password
+                    draft.password = password
+                } catch {
+                    if (this.editedUser === draft && this.isShowModalEditUser) {
+                        ElMessage.error('Не удалось загрузить текущий пароль')
+                    }
+                } finally {
+                    if (this.editedUser === draft) this.loadingEditPassword = false
+                }
+            },
+            clearEditUser() {
+                this.editedUser = null
+                this.originalEditPassword = ''
+                this.showEditPassword = false
+                this.loadingEditPassword = false
             },
             getInitials(name) {
                 return (name || '?').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
@@ -355,10 +381,13 @@
                 }
             },
             async saveUser() {
-                const result = await this.$store.dispatch('createDataList', {
+                if (!this.editedUser || this.loadingEditPassword) return
+                const { password, ...editUser } = this.editedUser
+                if (password && password !== this.originalEditPassword) editUser.password = password
+                await this.$store.dispatch('createDataList', {
                     col: 'api/users/edit',
                     data: {
-                        editUser: this.editedUser
+                        editUser
                     }
                 })
                 this.isShowModalEditUser = false

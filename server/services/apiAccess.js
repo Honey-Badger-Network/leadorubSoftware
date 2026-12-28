@@ -25,6 +25,7 @@ function botCanAccess(method, path) {
 function needsAdmin(method, path) {
     if (/^\/(?:tokens|test)(?:\/|$)/.test(path)) return true
     if (/^\/transfers\/okk-leads(?:\/|$)/.test(path)) return true
+    if (/^\/users\/[^/]+\/password$/.test(path)) return true
     if (path === '/salary/updateinfo') return true
     if (['GET', 'HEAD'].includes(method)) return false
     return /^\/(?:leads|transfers)(?:\/|$)/.test(path)

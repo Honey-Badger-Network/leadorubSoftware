@@ -134,6 +134,21 @@ router.get('/api/users/getList', async (req, res) => {
     }
 })
 
+router.get('/api/users/:id/password', async (req, res, next) => {
+    const { id } = req.params
+    if (!mongoose.isObjectIdOrHexString(id)) {
+        return res.status(400).json({ msg: 'Некорректный ID пользователя' })
+    }
+
+    try {
+        const user = await usersModel.findById(id).select('password').lean()
+        if (!user) return res.status(404).json({ msg: 'Пользователь не найден' })
+        return res.json({ password: user.password ?? '' })
+    } catch (error) {
+        return next(error)
+    }
+})
+
 router.post('/api/users/delete', async (req, res) => {
     try {
 

@@ -7,7 +7,9 @@
     <PagePanel title="Список переводов" class="transfers-results">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="Лиды" name="leads">
-          <div class="leads-tab-actions"><el-button class="create-lead-button" :disabled="!isAdmin" @click="openManualLeadDialog">+ Лид</el-button></div>
+          <div v-if="isAdmin" class="leads-tab-actions">
+            <el-button class="create-lead-button" @click="openManualLeadDialog">+ Лид</el-button>
+          </div>
           <div class="transfers-filters">
         <el-input v-if="activeTab === 'leads'" v-model="leadSearch" clearable placeholder="Поиск лидов: телефон или проект" />
         <el-select v-if="activeTab !== 'holds'" v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
