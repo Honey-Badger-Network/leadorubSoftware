@@ -7,15 +7,22 @@
     <PagePanel title="Список переводов" class="transfers-results">
       <el-tabs v-model="activeTab">
         <el-tab-pane label="Лиды" name="leads">
+          <div class="leads-tab-actions"><el-button class="create-lead-button" :disabled="!isAdmin" @click="openManualLeadDialog">+ Лид</el-button></div>
           <div class="transfers-filters">
         <el-input v-if="activeTab === 'leads'" v-model="leadSearch" clearable placeholder="Поиск лидов: телефон или проект" />
         <el-select v-if="activeTab !== 'holds'" v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
         <el-select v-model="leadOkkFilter" clearable placeholder="Любой статус ОКК"><el-option label="Целевой" :value="true" /><el-option label="Нецелевой" :value="false" /></el-select>
       </div>
-          <el-table v-loading="loading" :data="leads" row-key="_id" class="transfers-table">
+          <el-table v-loading="loading" :data="leads" row-key="_id" class="transfers-table leads-with-details" @row-click="openLeadHolds">
             <el-table-column prop="date" label="Дата" width="125" />
             <el-table-column prop="time" label="Время" width="115" />
-            <el-table-column prop="phone" label="Телефон" min-width="160" />
+            <el-table-column label="Телефон" min-width="160">
+              <template #default="{ row }">
+                <el-button link type="primary" :aria-label="'Холды лида ' + row.phone" @click.stop="openLeadHolds(row)">
+                  {{ row.phone }}
+                </el-button>
+              </template>
+            </el-table-column>
             <el-table-column prop="platformName" label="Платформа" width="130" />
             <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || 'Не найден' }}</template></el-table-column>
             <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || '—' }}</template></el-table-column>
@@ -39,17 +46,17 @@
             <el-table-column prop="offerName" label="Офер" min-width="220" />
             <el-table-column label="Дата и время" width="190"><template #default="{ row }">{{ formatDateTime(row.startedAt) }}</template></el-table-column>
             <el-table-column prop="broker" label="Брокер" min-width="180" />
-            <el-table-column label="Статус" width="150"><template #default="{ row }"><el-tag :type="holdStatusType(row.residenceStatus)">{{ row.residenceStatus }}</el-tag></template></el-table-column>
+            <el-table-column label="Статус" width="150"><template #default="{ row }"><el-tag :type="holdStatusType(row.residenceStatus)">{{ holdStatusLabel(row.residenceStatus) }}</el-tag></template></el-table-column>
             <el-table-column label="Сумма офера" width="160" align="right"><template #default="{ row }">{{ Number(row.price || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
             <el-table-column label="Телефон" min-width="170"><template #default="{ row }"><el-tag v-if="row.isAfterSync" size="small" type="warning">{{ row.phone }}</el-tag><template v-else>{{ row.phone }}</template></template></el-table-column>
             <el-table-column label="Лид" min-width="170"><template #default="{ row }">{{ row.lead?.phone || 'Не найден' }} <el-tag v-if="row.isAfterSync" size="small" type="warning">MS</el-tag></template></el-table-column>
             <el-table-column label="Дата лида" width="125"><template #default="{ row }">{{ row.lead?.date || '—' }}</template></el-table-column>
             <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || row.lead?.lidorub?.name || 'Не найден' }}</template></el-table-column>
             <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || row.lead?.lidorub?.rankName || '—' }}</template></el-table-column>
-            <el-table-column label="Действие" width="120" fixed="right"><template #default="{ row }"><el-button size="small" @click="openHoldEditor(row)">Редактировать</el-button></template></el-table-column>
+            <el-table-column v-if="isAdmin" label="Действия" width="105" fixed="right"><template #default="{ row }"><div class="row-actions"><el-button circle size="small" aria-label="Редактировать холд" title="Редактировать" @click="openHoldEditor(row)"><el-icon><Edit /></el-icon></el-button><el-button circle size="small" type="danger" plain aria-label="Удалить холд" title="Удалить" @click="confirmDeleteHold(row)"><el-icon><Delete /></el-icon></el-button></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
-        <el-tab-pane label="ОКК" name="okk">
+        <el-tab-pane label="ОКК" name="okk" :disabled="!isAdmin">
           <div class="transfers-filters">
             <el-input v-model="okkSearch" clearable placeholder="Поиск ОКК: телефон, проект или комментарий" />
             <el-select v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
@@ -66,11 +73,46 @@
             <el-table-column prop="commentOKK" label="Комментарий ОКК" min-width="200" show-overflow-tooltip />
             <el-table-column label="Аудио" min-width="190"><template #default="{ row }"><div class="audio-list"><audio v-for="(url, index) in row.audioUrls || []" :key="index" :src="url" controls preload="none" /></div></template></el-table-column>
             <el-table-column label="Изменён" width="100"><template #default="{ row }">{{ row.isEdited ? 'Да' : 'Нет' }}</template></el-table-column>
-            <el-table-column label="Действие" width="120" fixed="right"><template #default="{ row }"><el-button size="small" @click="openOkkEditor(row)">Изменить</el-button></template></el-table-column>
+            <el-table-column v-if="isAdmin" label="Действие" width="80" fixed="right"><template #default="{ row }"><el-button circle size="small" aria-label="Редактировать лид ОКК" title="Редактировать" @click="openOkkEditor(row)"><el-icon><Edit /></el-icon></el-button></template></el-table-column>
           </el-table>
         </el-tab-pane>
       </el-tabs>
     </PagePanel>
+    <el-drawer v-model="leadHoldsVisible" title="Холды лида" size="min(900px, 96vw)" destroy-on-close>
+      <div v-if="selectedLead" class="lead-holds-heading">
+        <strong>{{ selectedLead.phone }}</strong>
+        <span>{{ selectedLead.date }} · {{ selectedLead.lidorub?.name || 'Лидоруб не указан' }}</span>
+      </div>
+      <el-alert v-if="leadHoldsError" :title="leadHoldsError" type="error" :closable="false" show-icon />
+      <el-table
+        v-else
+        v-loading="leadHoldsLoading"
+        :data="leadHolds"
+        :empty-text="leadHoldsLoading ? 'Загрузка…' : 'У этого лида пока нет холдов'"
+        row-key="_id"
+        max-height="65vh"
+        stripe
+      >
+        <el-table-column label="Офер" min-width="180">
+          <template #default="{ row }">
+            {{ row.offerName || '—' }}
+            <el-tag v-if="row.isAfterSync" type="warning" size="small">MS</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="Дата и время" width="155">
+          <template #default="{ row }">{{ formatDateTime(row.startedAt) }}</template>
+        </el-table-column>
+        <el-table-column prop="broker" label="Брокер" min-width="140" />
+        <el-table-column label="Статус" width="135">
+          <template #default="{ row }">
+            <el-tag :type="holdStatusType(row.residenceStatus)" size="small">{{ holdStatusLabel(row.residenceStatus) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="Сумма офера" width="130" align="right">
+          <template #default="{ row }">{{ Number(row.price || 0).toLocaleString('ru-RU') }} ₽</template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
     <el-dialog v-model="okkEditorVisible" title="Редактирование лида ОКК" width="520px">
       <el-form v-if="editingOkkLead" label-position="top">
         <el-form-item label="Лидоруб"><el-select v-model="editingOkkLead.lidorubName" filterable><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" /></el-select></el-form-item>
@@ -91,17 +133,72 @@
       </el-form>
       <template #footer><el-button @click="holdEditorVisible = false">Отмена</el-button><el-button type="primary" :loading="savingHold" @click="saveHold">Сохранить</el-button></template>
     </el-dialog>
+    <el-dialog v-model="manualLeadVisible" title="Новый ручной лид" width="680px" class="manual-lead-dialog">
+      <div class="manual-lead-intro">Заполните данные лида. Поля со звёздочкой обязательны.</div>
+      <el-form ref="manualLeadFormRef" :model="manualLead" :rules="manualLeadRules" label-position="top" class="manual-lead-form">
+        <section class="manual-lead-section">
+          <div class="manual-lead-section-title">Данные лида</div>
+          <div class="manual-lead-grid">
+            <el-form-item label="Дата" prop="date"><el-date-picker v-model="manualLead.date" type="date" value-format="YYYY-MM-DD" format="DD.MM.YYYY" /></el-form-item>
+            <el-form-item label="Время" prop="time"><el-time-picker v-model="manualLead.time" value-format="HH:mm:ss" format="HH:mm:ss" /></el-form-item>
+            <el-form-item label="Телефон" prop="phone"><el-input v-model="manualLead.phone" inputmode="numeric" maxlength="15" placeholder="Только цифры" @input="manualLead.phone = manualLead.phone.replace(/\D/g, '')" /></el-form-item>
+            <el-form-item label="Лидоруб" prop="lidorub"><el-select v-model="manualLead.lidorub" filterable placeholder="Выберите лидоруб"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select></el-form-item>
+          </div>
+          <el-form-item label="Проект / база"><el-input v-model="manualLead.leadProject" placeholder="Например, название проекта" /></el-form-item>
+          <el-form-item label="Аудиозаписи"><el-input v-model="manualLead.audioUrlsText" type="textarea" :rows="2" placeholder="Вставьте ссылки, по одной на строку" /></el-form-item>
+        </section>
+
+        <section class="manual-lead-section">
+          <div class="manual-lead-section-title">ОКК</div>
+          <div class="manual-lead-grid manual-lead-grid--two">
+            <el-form-item label="Результат ОКК"><el-select v-model="manualLead.statusOKK"><el-option label="Целевой" :value="true" /><el-option label="Нецелевой" :value="false" /></el-select></el-form-item>
+            <el-form-item label="Комментарий ОКК"><el-input v-model="manualLead.commentOKK" placeholder="Комментарий, если нужен" /></el-form-item>
+          </div>
+        </section>
+
+        <section class="manual-lead-section">
+          <div class="manual-lead-section-title">Уникальность и оплата</div>
+          <div class="manual-lead-grid">
+            <el-form-item label="Уникальность"><el-select v-model="manualLead.isUnique"><el-option label="Уникальный" :value="true" /><el-option label="Повтор" :value="false" /></el-select></el-form-item>
+            <el-form-item label="Последний звонок"><el-input v-model="manualLead.lastPhoneCalled" placeholder="Дата или first" /></el-form-item>
+            <el-form-item label="Состояние уникальности"><el-input v-model="manualLead.uniqueState" /></el-form-item>
+            <el-form-item label="ЗП за лида"><el-input-number v-model="manualLead.leadSalaryPrice" :min="0" :precision="0" controls-position="right" /></el-form-item>
+          </div>
+        </section>
+      </el-form>
+      <template #footer><div class="manual-lead-footer"><el-button @click="manualLeadVisible = false">Отмена</el-button><el-button class="create-lead-button" :loading="savingManualLead" @click="saveManualLead">Создать лид</el-button></div></template>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import dayjs from 'dayjs'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Edit } from '@element-plus/icons-vue'
+
+const holdStatusLabels = new Map([
+  ['hold', 'Холд'],
+  ['invalid', 'Нецелевой'],
+  ['breaked', 'Обрыв связи'],
+  ['confirmed', 'Подтверждён'],
+  ['refused', 'Отказ'],
+  ['created', 'В работе']
+])
 
 export default {
+  components: { Delete, Edit },
   data() {
     const today = dayjs().format('YYYY-MM-DD')
-    return { activeTab: 'leads', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leadUserFilter: '', leadOkkFilter: null, holdUserFilter: '', holdBrokerFilter: '', holdStatusFilter: '', holdSyncFilter: null, brokers: [], residenceStatuses: ['created', 'hold', 'confirmed', 'refused', 'invalid', 'breaked'], leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null, holdEditorVisible: false, savingHold: false, editingHold: null, fetchTimer: null }
+    const user = JSON.parse(localStorage.getItem('userObject') || 'null')
+    return {
+      leadHoldsVisible: false,
+      selectedLead: null,
+      leadHolds: [],
+      leadHoldsLoading: false,
+      leadHoldsError: '',
+      leadHoldsRequest: 0,
+      activeTab: 'leads', isAdmin: user?.rankName === 'admin', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leadUserFilter: '', leadOkkFilter: null, holdUserFilter: '', holdBrokerFilter: '', holdStatusFilter: '', holdSyncFilter: null, brokers: [], residenceStatuses: ['created', 'hold', 'confirmed', 'refused', 'invalid', 'breaked'], leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null, holdEditorVisible: false, savingHold: false, editingHold: null, manualLeadVisible: false, savingManualLead: false, manualLead: { date: today, time: dayjs().format('HH:mm:ss'), phone: '', lidorub: '', leadProject: '', audioUrlsText: '', statusOKK: false, commentOKK: '', isUnique: true, lastPhoneCalled: 'first', uniqueState: 'первый лид в базе', leadSalaryPrice: 0 }, manualLeadRules: { date: [{ required: true, message: 'Укажите дату', trigger: 'change' }], time: [{ required: true, message: 'Укажите время', trigger: 'change' }], phone: [{ required: true, message: 'Укажите телефон', trigger: 'blur' }, { pattern: /^\d+$/, message: 'Телефон должен содержать только цифры', trigger: 'blur' }], lidorub: [{ required: true, message: 'Выберите лидоруба', trigger: 'change' }] }, fetchTimer: null
+    }
   },
   computed: {
     dateRange: {
@@ -156,14 +253,68 @@ export default {
     formatDateTime(value) {
       return value ? dayjs(value).format('DD.MM.YYYY HH:mm') : '—'
     },
+    async openLeadHolds(lead) {
+      const request = ++this.leadHoldsRequest
+      this.selectedLead = lead
+      this.leadHolds = []
+      this.leadHoldsError = ''
+      this.leadHoldsLoading = true
+      this.leadHoldsVisible = true
+
+      try {
+        const { holds } = await this.$store.dispatch('getDataList', {
+          col: `api/transfers/leads/${lead._id}/holds`
+        })
+        if (request === this.leadHoldsRequest) this.leadHolds = holds
+      } catch {
+        if (request === this.leadHoldsRequest) this.leadHoldsError = 'Не удалось загрузить холды лида'
+      } finally {
+        if (request === this.leadHoldsRequest) this.leadHoldsLoading = false
+      }
+    },
     openOkkEditor(row) {
       this.editingOkkLead = { _id: row._id, lidorubName: row.lidorub?.name || '', leadSalaryPrice: Number(row.leadSalaryPrice) || 0, statusOKK: Boolean(row.statusOKK), commentOKK: row.commentOKK || '', isEdited: Boolean(row.isEdited) }
       this.okkEditorVisible = true
       this.$store.dispatch('getDataList', { col: 'api/users/getList' }).then(response => { this.users = response.data || [] })
     },
+    openManualLeadDialog() {
+      if (!this.isAdmin) return
+      this.manualLead = { date: this.gte, time: dayjs().format('HH:mm:ss'), phone: '', lidorub: '', leadProject: '', audioUrlsText: '', statusOKK: false, commentOKK: '', isUnique: true, lastPhoneCalled: 'first', uniqueState: 'первый лид в базе', leadSalaryPrice: 0 }
+      this.manualLeadVisible = true
+    },
+    async saveManualLead() {
+      try { await this.$refs.manualLeadFormRef.validate() }
+      catch { return }
+      this.savingManualLead = true
+      try {
+        const payload = {
+          ...this.manualLead,
+          audioUrls: this.manualLead.audioUrlsText.split(/\r?\n/).map(url => url.trim()).filter(Boolean)
+        }
+        await this.$store.dispatch('createDataList', { col: 'api/transfers/leads/manual', data: payload })
+        ElMessage.success('Ручной лид создан')
+        this.manualLeadVisible = false
+        await this.fetchActiveTab()
+      } catch (error) { ElMessage.error(error.response?.data?.msg || error.message) }
+      finally { this.savingManualLead = false }
+    },
     openHoldEditor(row) {
+      if (!this.isAdmin) return
       this.editingHold = { _id: row._id, offerName: row.offerName || '', lidorubName: row.lidorub?.name || row.lead?.lidorub?.name || '', broker: row.broker || '', price: Number(row.price) || 0, residenceStatus: row.residenceStatus || 'created' }
       this.holdEditorVisible = true
+    },
+    async confirmDeleteHold(row) {
+      if (!this.isAdmin) return
+      try {
+        await ElMessageBox.confirm(`Удалить холд «${row.offerName}» (${row.phone})?`, 'Подтверждение удаления', {
+          confirmButtonText: 'Удалить', cancelButtonText: 'Отмена', type: 'warning'
+        })
+        await this.$store.dispatch('deleteDataList', { col: `api/transfers/holds/${row._id}` })
+        ElMessage.success('Холд удалён')
+        await this.fetchActiveTab()
+      } catch (error) {
+        if (error !== 'cancel' && error !== 'close') ElMessage.error(error.response?.data?.msg || error.message)
+      }
     },
     async saveHold() {
       this.savingHold = true
@@ -184,6 +335,9 @@ export default {
         await this.fetchActiveTab()
       } catch (error) { ElMessage.error(error.response?.data?.msg || error.message) }
       finally { this.savingOkk = false }
+    },
+    holdStatusLabel(status) {
+      return holdStatusLabels.get(status) ?? status ?? '—'
     },
     holdStatusType(status) {
       return ({ invalid: 'danger', hold: 'success', breaked: 'primary', created: 'info', confirmed: 'warning' })[status] || 'info'
@@ -209,7 +363,29 @@ export default {
 .transfers-filters :deep(.el-select) { width:210px; max-width:100%; }
 .transfers-filters :deep(.el-input__wrapper), .transfers-filters :deep(.el-select__wrapper), .transfers-filters :deep(.el-button) { min-height:38px; height:38px; border-radius:8px; }
 .transfers-table { width:100%; }
+.leads-with-details :deep(.el-table__body tr) { cursor:pointer; }
+.lead-holds-heading { display:flex; flex-direction:column; gap:4px; margin-bottom:16px; }
+.lead-holds-heading strong { color:var(--el-text-color-primary); font-size:18px; }
+.lead-holds-heading span { color:var(--el-text-color-secondary); font-size:13px; }
 .audio-list { display:flex; flex-direction:column; gap:5px; }
 .audio-list audio { width:175px; height:34px; }
+.row-actions { display:flex; gap:6px; }
+.row-actions :deep(.el-button) { width:38px; height:38px; }
+.leads-tab-actions { display:flex; justify-content:flex-end; margin-bottom:12px; }
+.create-lead-button { height:40px; padding:0 18px; border-radius:9px; color:#fff !important; background:#25282d !important; border-color:#25282d !important; font-weight:700; }
+.create-lead-button:hover:not(:disabled) { background:#111318 !important; border-color:#111318 !important; }
+.manual-lead-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.manual-lead-grid .el-date-editor { width:100%; }
+.manual-lead-intro { margin:-4px 0 18px; color:var(--el-text-color-secondary); font-size:13px; }
+.manual-lead-section { padding:16px; margin-bottom:14px; border:1px solid var(--el-border-color-lighter); border-radius:12px; background:var(--el-fill-color-lighter); }
+.manual-lead-section-title { margin-bottom:14px; color:var(--el-text-color-primary); font-size:14px; font-weight:700; }
+.manual-lead-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
+.manual-lead-grid--two { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+.manual-lead-form :deep(.el-form-item) { margin-bottom:14px; }
+.manual-lead-form :deep(.el-input__wrapper), .manual-lead-form :deep(.el-select__wrapper), .manual-lead-form :deep(.el-textarea__inner), .manual-lead-form :deep(.el-input-number) { border-radius:8px; }
+.manual-lead-form :deep(.el-select), .manual-lead-form :deep(.el-input-number) { width:100%; }
+.manual-lead-footer { display:flex; justify-content:flex-end; gap:10px; }
+.manual-lead-dialog :deep(.el-dialog__body) { padding-top:14px; }
 @media (max-width:760px) { .transfers-filters :deep(.el-input), .transfers-filters :deep(.el-select) { width:100%; } }
+@media (max-width:620px) { .manual-lead-grid, .manual-lead-grid--two { grid-template-columns:1fr; } }
 </style>

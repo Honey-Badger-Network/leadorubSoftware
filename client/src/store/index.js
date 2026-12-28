@@ -1,9 +1,11 @@
 import { createStore } from 'vuex'
 import axios from 'axios'
 
+const api = axios.create()
+
 const store = createStore({
   state: {
-    apiBaseURL: import.meta.env.DEV ? 'http://localhost:3000/' : '/',
+    apiBaseURL: '/',
     userObject: null,
     brokersList: [],
   },
@@ -39,7 +41,7 @@ const store = createStore({
     // GET запрос
     async getDataList({ state }, { col, params }) {
       try {
-        const response = await axios.get(`${state.apiBaseURL}${col}`, { params })
+        const response = await api.get(`${state.apiBaseURL}${col}`, { params })
         return response.data
       } catch (error) {
         console.error(error)
@@ -49,7 +51,7 @@ const store = createStore({
     // POST запрос
     async createDataList({ state }, { col, data }) {
       try {
-        const response = await axios.post(`${state.apiBaseURL}${col}`, data)
+        const response = await api.post(`${state.apiBaseURL}${col}`, data)
         return response.data
       } catch (error) {
         console.error(error)
@@ -58,7 +60,7 @@ const store = createStore({
     },
     async uploadDataList({ state }, { col, data }) {
       try {
-        const response = await axios.post(`${state.apiBaseURL}${col}`, data)
+        const response = await api.post(`${state.apiBaseURL}${col}`, data)
         return response.data
       } catch (error) {
         console.error(error)
@@ -68,7 +70,7 @@ const store = createStore({
     // PUT запрос
     async updateDataList({ state }, { col, data }) {
       try {
-        const response = await axios.put(`${state.apiBaseURL}${col}`, data)
+        const response = await api.put(`${state.apiBaseURL}${col}`, data)
         return response.data
       } catch (error) {
         console.error(error)
@@ -78,7 +80,7 @@ const store = createStore({
     // DELETE запрос
     async deleteDataList({ state }, { col, data }) {
       try {
-        const response = await axios.delete(`${state.apiBaseURL}${col}`, { data })
+        const response = await api.delete(`${state.apiBaseURL}${col}`, { data })
         return response.data
       } catch (error) {
         console.error(error)
@@ -89,7 +91,7 @@ const store = createStore({
     async getBrokersList({ commit, state }) {
       try {
         
-        const response = await axios.get(`${state.apiBaseURL}api/residence/brokersList`)
+        const response = await api.get(`${state.apiBaseURL}api/residence/brokersList`)
         let brokersList = response.data.brokers
 
         console.log(response)
@@ -109,12 +111,20 @@ const store = createStore({
 
 // TODO: здесь можно сделат ьчтобы при ините фронтенда приложения в vuex сразу выызвались какие то экшены (и не только)
 
-store.dispatch('getBrokersList')
+api.interceptors.response.use(undefined, error => {
+  if (error.response?.status === 401 && window.location.pathname !== '/login') {
+    store.commit('clearUserObject')
+    window.location.replace('/login')
+  }
+  return Promise.reject(error)
+})
 
 // Инициализация userObject из localStorage при старте
 const storedUser = localStorage.getItem('userObject')
 if (storedUser) {
-  store.commit('setUserObject', JSON.parse(storedUser))
+  const { email, name, rankName } = JSON.parse(storedUser)
+  store.commit('setUserObject', { email, name, rankName })
+  if (window.location.pathname !== '/login') store.dispatch('getBrokersList')
 }
 
 export default store

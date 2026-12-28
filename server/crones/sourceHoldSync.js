@@ -248,7 +248,7 @@ async function reconcilePreviousDayHolds(today) {
     return created
 }
 
-async function runSourceHoldSync(date = new Date('2026-12-23')) {
+async function runSourceHoldSync(date = new Date()) {
     if (running) return { skipped: 'already-running' }
     running = true
     try {
@@ -280,4 +280,4 @@ function setSourceHoldCrone() {
     }, { timezone: 'Europe/Moscow' })
 }
 
-module.exports = { setSourceHoldCrone, runSourceHoldSync, updateLeads, updateHolds, reconcilePreviousDayHolds }
+module.exports = { setSourceHoldCrone, runSourceHoldSync, updateLeads, updateHolds, reconcilePreviousDayHolds, getPreviousPhoneInfo }

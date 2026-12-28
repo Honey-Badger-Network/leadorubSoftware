@@ -100,7 +100,7 @@
             </el-select>
         </el-form-item>
         <el-form-item label="Пароль" prop="password">
-          <el-input v-model="editedUser.password" :type="showEditPassword ? 'text' : 'password'" autocomplete="new-password">
+          <el-input v-model="editedUser.password" :type="showEditPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Оставьте пустым, чтобы сохранить пароль">
             <template #suffix>
               <el-button text class="password-action" :aria-label="showEditPassword ? 'Скрыть пароль' : 'Показать пароль'" @click="showEditPassword = !showEditPassword"><el-icon><View v-if="!showEditPassword" /><Hide v-else /></el-icon></el-button>
             </template>
@@ -338,7 +338,7 @@
                 }
             },
             editUser(userObject) {
-                this.editedUser = userObject
+                this.editedUser = { ...userObject, password: '' }
                 this.showEditPassword = false
                 this.isShowModalEditUser = true
             },

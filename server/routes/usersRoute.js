@@ -8,36 +8,43 @@ const multer = require('multer')
 
 const usersModel = require('../models/usersModel')
 const leadsModel = require('../models/leadsModel')
+const { SESSION_COOKIE } = require('../services/apiAccess')
 
 const router = Router();
 
 router.post('/api/users/auth', async (req, res) => {
-
     try {
-
-        const { email, password } = req.body
-
-        let usersFounded = await usersModel.find({
-            email: email,
-            password: password
-        })
-
-        if (usersFounded) {
-            res.status(200).json({
-                user: usersFounded
-            })
-        } else {
-            res.status(304).json({
-                msg: "user not found"
-            })
+        res.set('Cache-Control', 'no-store')
+        if (!req.is('application/json')) {
+            return res.status(415).json({ msg: 'Для входа нужен запрос в формате JSON' })
         }
+        const { email, password } = req.body || {}
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({ msg: 'Введите email и пароль' })
+        }
+        const user = await usersModel.findOne({ email, password }).select('email name rankName').lean()
+        if (!user) return res.status(401).json({ msg: 'Неверный логин или пароль' })
 
-    } catch (e) {
-        res.status(500).json({
-            e: e.message
+        await new Promise((resolve, reject) => {
+            req.session.regenerate(error => error ? reject(error) : resolve())
         })
+        req.session.userId = String(user._id)
+        await new Promise((resolve, reject) => {
+            req.session.save(error => error ? reject(error) : resolve())
+        })
+        return res.json({ user: [user] })
+    } catch (error) {
+        console.error('Ошибка входа в CRM:', error.message)
+        return res.status(500).json({ msg: 'Не удалось войти в систему' })
     }
+})
 
+router.post('/api/users/logout', (req, res, next) => {
+    req.session.destroy(error => {
+        if (error) return next(error)
+        res.clearCookie(SESSION_COOKIE)
+        return res.sendStatus(204)
+    })
 })
 
 
@@ -113,7 +120,7 @@ router.post('/api/users/create', async (req, res) => {
 router.get('/api/users/getList', async (req, res) => {
     try {
 
-        const usersList = await usersModel.find()
+        const usersList = await usersModel.find().select('-password -token')
         
         res.status(200).json({
             data: usersList
@@ -153,9 +160,11 @@ router.post('/api/users/edit', async (req, res) => {
 
         const { editUser } = req.body
 
+        const { _id, password, ...userFields } = editUser
+        if (typeof password === 'string' && password.length) userFields.password = password
         const result = await usersModel.findOneAndUpdate(
-            { _id: editUser._id },
-            { $set: { ...editUser } },
+            { _id },
+            { $set: userFields },
             { new: true }
         );
 

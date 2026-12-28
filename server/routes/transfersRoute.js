@@ -45,6 +45,51 @@ router.get('/api/transfers/leads', async (req, res) => {
     } catch (error) { res.status(500).json({ msg: error.message }) }
 })
 
+router.get('/api/transfers/leads/:id/holds', async (req, res, next) => {
+    const { id } = req.params
+    if (!mongoose.isObjectIdOrHexString(id)) {
+        return res.status(400).json({ msg: 'Некорректный ID лида' })
+    }
+
+    try {
+        const holds = await Hold.find({ lead: id })
+            .select('offerName startedAt broker residenceStatus price isAfterSync')
+            .sort({ startedAt: -1 })
+            .lean()
+        return res.json({ holds })
+    } catch (error) {
+        return next(error)
+    }
+})
+
+router.post('/api/transfers/leads/manual', async (req, res) => {
+    try {
+        const { date, time, phone, lidorub, leadProject, audioUrls = [], statusOKK = false, commentOKK = '', isUnique, lastPhoneCalled, uniqueState, leadSalaryPrice } = req.body || {}
+        const normalizedPhone = String(phone || '').replace(/\D/g, '')
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !time || !normalizedPhone || !lidorub) {
+            return res.status(400).json({ msg: 'Укажите дату, время, телефон и лидоруба' })
+        }
+        const existing = await LeadSource.findOne({ date, phone: normalizedPhone }).lean()
+        if (existing) return res.status(409).json({ msg: 'Лид с таким телефоном и датой уже существует' })
+        const user = await usersModel.findById(lidorub).lean()
+        if (!user) return res.status(400).json({ msg: 'Лидоруб не найден' })
+
+        const uniqueness = await require('../crones/sourceHoldSync')
+            .getPreviousPhoneInfo(normalizedPhone, date, user._id, user.rankName)
+        const lead = await LeadSource.create({
+            date, time, phone: normalizedPhone, lidorub: user._id, platformName: 'manual',
+            audioUrls: Array.isArray(audioUrls) ? audioUrls.filter(value => typeof value === 'string' && value.trim()) : [],
+            isUnique: typeof isUnique === 'boolean' ? isUnique : uniqueness.isUnique,
+            lastPhoneCalled: lastPhoneCalled || uniqueness.lastPhoneCalled,
+            uniqueState: uniqueState || uniqueness.uniqueState,
+            leadSalaryPrice: Number.isFinite(Number(leadSalaryPrice)) ? Math.max(0, Number(leadSalaryPrice)) : uniqueness.leadSalaryPrice,
+            statusOKK: Boolean(statusOKK), commentOKK: String(commentOKK || ''), isEdited: true,
+            leadProject: String(leadProject || '').trim()
+        })
+        res.status(201).json({ lead })
+    } catch (error) { res.status(500).json({ msg: error.message }) }
+})
+
 router.get('/api/transfers/holds', async (req, res) => {
     try {
         const { gte, lte, search = '' } = req.query
@@ -125,6 +170,17 @@ router.put('/api/transfers/holds/:id', async (req, res) => {
     } catch (error) {
         res.status(error.code === 11000 ? 409 : 500).json({ msg: error.code === 11000 ? 'Холд с такой связкой уже существует' : error.message })
     }
+})
+
+router.delete('/api/transfers/holds/:id', async (req, res) => {
+    try {
+        const hold = await Hold.findByIdAndDelete(req.params.id)
+        if (!hold) return res.status(404).json({ msg: 'Холд не найден' })
+        const date = dayjs(hold.startedAt).format('YYYY-MM-DD')
+        try { await setUsersStatsToDB(date, date) }
+        catch (error) { console.error(`Не удалось пересчитать зарплатную после удаления холда: ${error.message}`) }
+        res.json({ msg: 'Холд удалён' })
+    } catch (error) { res.status(500).json({ msg: error.message }) }
 })
 
 router.post('/api/transfers/create', async (req, res) => {

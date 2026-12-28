@@ -13,5 +13,6 @@ const holdSchema = new Schema({
 }, { timestamps: true })
 
 holdSchema.index({ offerName: 1, residenceStatus: 1, phone: 1, broker: 1, startedAt: 1 }, { unique: true })
+holdSchema.index({ lead: 1, startedAt: -1 })
 
 module.exports = model('holdModel', holdSchema)

@@ -117,6 +117,7 @@
 <script>
 
     import { User, Menu, ArrowRight } from '@element-plus/icons-vue'
+    import { ElMessage } from 'element-plus'
 
 
     export default {
@@ -154,8 +155,14 @@
             userView() {
                 this.$router.push('/profile')
             },
-            logout() {
-                this.$router.push('/login')
+            async logout() {
+                try {
+                    await this.$store.dispatch('createDataList', { col: 'api/users/logout' })
+                    this.$store.commit('clearUserObject')
+                    await this.$router.push('/login')
+                } catch (error) {
+                    if (error.response?.status !== 401) ElMessage.error('Не удалось выйти из CRM')
+                }
             },
             getColorType(count) {
                 if (count >= 10) {

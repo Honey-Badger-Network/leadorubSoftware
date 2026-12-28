@@ -5,7 +5,8 @@ const path = require('path')
 const mongoose = require('mongoose')
 const dotenv = require('dotenv')
 const session = require('express-session')
-const cors = require('cors');
+const { randomBytes } = require('node:crypto')
+const { authorizeApi, SESSION_COOKIE } = require('./services/apiAccess')
 
 const { setSourceHoldCrone } = require('./crones/sourceHoldSync.js')
 const { setUsersStatsCrone } = require('./crones/setUsersStats.js')
@@ -41,23 +42,27 @@ const MONGO_PASS = process.env.DATABASE_PASSWORD
 const MONGO_PORT = process.env.DATABASE_PORT
 const DATABASE_NAME = process.env.DATABASE_NAME
 
-app.use(cors({ origin: '*' }))
 app.use(express.json({ limit: '10mb' }))
 app.use(bodyParser.urlencoded({ extended: false }))
 app.use(bodyParser.json())
 
 app.use('/public', express.static('public'))
 
+const secureCookie = process.env.SESSION_COOKIE_SECURE === 'true'
+if (secureCookie) app.set('trust proxy', 1)
+
 app.use(
     session({
-        secret: 'qwertyuiop123A',
+        name: SESSION_COOKIE,
+        secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
         resave: false,
         saveUninitialized: false,
-        cookie: { maxAge: 60 * 60 * 1000 }
+        cookie: { httpOnly: true, sameSite: 'strict', secure: secureCookie, maxAge: 60 * 60 * 1000 }
     })
 );
 
 app.use(cookieParser());
+app.use('/api', authorizeApi)
 
 // Обслуживание статических файлов из client/dist
 app.use(express.static(path.join(__dirname, '../client/dist')));
@@ -67,7 +72,7 @@ app.use((req, res, next) => {
 
     const reqQuery = req.path
 
-    if (reqQuery.includes('/api/')) {
+    if (/^\/api(?:\/|$)/i.test(reqQuery)) {
         console.log('Request path:', reqQuery);
         next()
     } else {

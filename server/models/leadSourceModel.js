@@ -4,7 +4,7 @@ const leadSourceSchema = new Schema({
     date: { type: String, required: true },
     time: { type: String, default: '' },
     phone: { type: String, required: true },
-    platformName: { type: String, enum: ['skorozvon', 'speedCalls'], required: true },
+    platformName: { type: String, enum: ['skorozvon', 'speedCalls', 'manual'], required: true },
     lidorub: { type: Schema.Types.ObjectId, ref: 'usersModel', default: null },
     audioUrls: { type: [String], default: [] },
     isUnique: { type: Boolean, default: true },

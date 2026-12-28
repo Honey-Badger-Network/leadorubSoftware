@@ -92,8 +92,7 @@ export default {
 
         if (responseUser && responseUser.length !== 0) {
           const userData = {
-            email: this.email,
-            password: this.password,
+            email: responseUser[0].email,
             rankName: responseUser[0].rankName,
             name: responseUser[0].name
           }
@@ -104,7 +103,7 @@ export default {
           ElMessage.error('Неверный логин или пароль')
         }
       } catch (error) {
-        ElMessage.error(error.response?.data?.err || 'Не удалось войти в систему')
+        ElMessage.error(error.response?.data?.msg || 'Не удалось войти в систему')
       } finally {
         this.isLoading = false
       }
