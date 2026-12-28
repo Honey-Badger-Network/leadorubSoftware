@@ -73,9 +73,22 @@
             <el-table-column label="Ранг" width="120"><template #default="{ row }">{{ row.lidorub?.rankName || '—' }}</template></el-table-column>
             <el-table-column label="Статус ОКК" width="140"><template #default="{ row }"><el-tag :type="row.statusOKK ? 'success' : 'danger'">{{ row.statusOKK ? 'Целевой' : 'Нецелевой' }}</el-tag></template></el-table-column>
             <el-table-column prop="commentOKK" label="Комментарий ОКК" min-width="200" show-overflow-tooltip />
-            <el-table-column label="Аудио" min-width="190"><template #default="{ row }"><div class="audio-list"><audio v-for="(url, index) in row.audioUrls || []" :key="index" :src="url" controls preload="none" /></div></template></el-table-column>
+            <el-table-column label="Аудио" width="145">
+              <template #default="{ row }">
+                <el-button v-if="row.audioUrls?.length" size="small" @click="openRecordings(row)">
+                  Записи · {{ row.audioUrls.length }}
+                </el-button>
+                <span v-else>—</span>
+              </template>
+            </el-table-column>
             <el-table-column label="Изменён" width="100"><template #default="{ row }">{{ row.isEdited ? 'Да' : 'Нет' }}</template></el-table-column>
-            <el-table-column v-if="isAdmin" label="Действие" width="80" fixed="right"><template #default="{ row }"><el-button circle size="small" aria-label="Редактировать лид ОКК" title="Редактировать" @click="openOkkEditor(row)"><el-icon><Edit /></el-icon></el-button></template></el-table-column>
+            <el-table-column v-if="isAdmin" label="Действие" width="92" fixed="right" align="center">
+              <template #default="{ row }">
+                <el-button circle class="okk-edit-button" aria-label="Редактировать лид ОКК" title="Редактировать" @click="openOkkEditor(row)">
+                  <el-icon><Edit /></el-icon>
+                </el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
       </el-tabs>
@@ -115,15 +128,41 @@
         </el-table-column>
       </el-table>
     </el-drawer>
-    <el-dialog v-model="okkEditorVisible" title="Редактирование лида ОКК" width="520px">
-      <el-form v-if="editingOkkLead" label-position="top">
-        <el-form-item label="Лидоруб"><el-select v-model="editingOkkLead.lidorubName" filterable><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" /></el-select></el-form-item>
-        <el-form-item label="ЗП за лида"><el-input-number v-model="editingOkkLead.leadSalaryPrice" :min="0" :precision="0" controls-position="right" /></el-form-item>
-        <el-form-item label="Статус ОКК"><el-switch v-model="editingOkkLead.statusOKK" active-text="Целевой" inactive-text="Нецелевой" /></el-form-item>
-        <el-form-item label="Комментарий ОКК"><el-input v-model="editingOkkLead.commentOKK" type="textarea" :rows="4" /></el-form-item>
-        <el-form-item label="Отредактирован вручную"><el-checkbox v-model="editingOkkLead.isEdited">Зафиксировать ручное изменение</el-checkbox></el-form-item>
+    <el-dialog v-model="recordingsVisible" title="Записи звонков" width="min(600px, 94vw)" destroy-on-close>
+      <p v-if="recordingsLead?.phone" class="recordings-phone">{{ recordingsLead.phone }}</p>
+      <CallRecordingsPlayer v-if="recordingsVisible && recordingsLead" :urls="recordingsLead.audioUrls" />
+    </el-dialog>
+    <el-dialog v-model="okkEditorVisible" title="Редактирование лида ОКК" width="min(520px, 94vw)">
+      <el-form v-if="editingOkkLead" class="okk-editor-form" label-position="top" :disabled="savingOkk" @submit.prevent="saveOkkLead">
+        <el-form-item label="Лидоруб">
+          <el-select v-model="editingOkkLead.lidorubName" filterable placeholder="Выберите лидоруба">
+            <el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="ЗП за лида">
+          <el-input v-model="editingOkkLead.leadSalaryPrice" inputmode="decimal" placeholder="Введите сумму">
+            <template #suffix>₽</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="Статус ОКК">
+          <el-select v-model="editingOkkLead.statusOKK">
+            <el-option label="Целевой" :value="true" />
+            <el-option label="Нецелевой" :value="false" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="Комментарий ОКК">
+          <el-input v-model="editingOkkLead.commentOKK" type="textarea" :rows="3" placeholder="Добавьте комментарий" />
+        </el-form-item>
+        <div class="okk-editor-lock">
+          <el-checkbox v-model="editingOkkLead.isEdited">Зафиксировать ручное изменение</el-checkbox>
+        </div>
       </el-form>
-      <template #footer><el-button @click="okkEditorVisible = false">Отмена</el-button><el-button type="primary" :loading="savingOkk" @click="saveOkkLead">Сохранить</el-button></template>
+      <template #footer>
+        <div class="okk-editor-footer">
+          <el-button :disabled="savingOkk" @click="okkEditorVisible = false">Отмена</el-button>
+          <el-button class="okk-save-button" :loading="savingOkk" @click="saveOkkLead">Сохранить</el-button>
+        </div>
+      </template>
     </el-dialog>
     <el-dialog v-model="holdEditorVisible" title="Редактирование холда" width="560px">
       <el-form v-if="editingHold" label-position="top">
@@ -177,6 +216,7 @@
 import dayjs from 'dayjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, Edit } from '@element-plus/icons-vue'
+import CallRecordingsPlayer from '../components/CallRecordingsPlayer.vue'
 
 const holdStatusLabels = new Map([
   ['hold', 'Холд'],
@@ -188,7 +228,7 @@ const holdStatusLabels = new Map([
 ])
 
 export default {
-  components: { Delete, Edit },
+  components: { CallRecordingsPlayer, Delete, Edit },
   data() {
     const today = dayjs().format('YYYY-MM-DD')
     const user = JSON.parse(localStorage.getItem('userObject') || 'null')
@@ -199,6 +239,8 @@ export default {
       leadHoldsLoading: false,
       leadHoldsError: '',
       leadHoldsRequest: 0,
+      recordingsVisible: false,
+      recordingsLead: null,
       activeTab: 'leads', isAdmin: user?.rankName === 'admin', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leadUserFilter: '', leadOkkFilter: null, holdUserFilter: '', holdBrokerFilter: '', holdStatusFilter: '', holdSyncFilter: null, brokers: [], residenceStatuses: ['created', 'hold', 'confirmed', 'refused', 'invalid', 'breaked'], leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null, holdEditorVisible: false, savingHold: false, editingHold: null, manualLeadVisible: false, savingManualLead: false, manualLead: { date: today, time: dayjs().format('HH:mm:ss'), phone: '', lidorub: '', leadProject: '', audioUrlsText: '', statusOKK: false, commentOKK: '', isUnique: true, lastPhoneCalled: 'first', uniqueState: 'первый лид в базе', leadSalaryPrice: 0 }, manualLeadRules: { date: [{ required: true, message: 'Укажите дату', trigger: 'change' }], time: [{ required: true, message: 'Укажите время', trigger: 'change' }], phone: [{ required: true, message: 'Укажите телефон', trigger: 'blur' }, { pattern: /^\d+$/, message: 'Телефон должен содержать только цифры', trigger: 'blur' }], lidorub: [{ required: true, message: 'Выберите лидоруба', trigger: 'change' }] }, fetchTimer: null
     }
   },
@@ -274,6 +316,11 @@ export default {
         if (request === this.leadHoldsRequest) this.leadHoldsLoading = false
       }
     },
+    openRecordings(row) {
+      if (!this.isAdmin || !row.audioUrls?.length) return
+      this.recordingsLead = row
+      this.recordingsVisible = true
+    },
     openOkkEditor(row) {
       this.editingOkkLead = { _id: row._id, lidorubName: row.lidorub?.name || '', leadSalaryPrice: Number(row.leadSalaryPrice) || 0, statusOKK: Boolean(row.statusOKK), commentOKK: row.commentOKK || '', isEdited: Boolean(row.isEdited) }
       this.okkEditorVisible = true
@@ -329,9 +376,20 @@ export default {
       finally { this.savingHold = false }
     },
     async saveOkkLead() {
+      if (this.savingOkk || !this.editingOkkLead) return
+      const salaryText = String(this.editingOkkLead.leadSalaryPrice).trim().replace(',', '.')
+      const leadSalaryPrice = Number(salaryText)
+      if (!/^\d+(?:\.\d+)?$/.test(salaryText) || !Number.isFinite(leadSalaryPrice)) {
+        ElMessage.warning('Укажите зарплату за лида числом от 0')
+        return
+      }
+
       this.savingOkk = true
       try {
-        await this.$store.dispatch('updateDataList', { col: `api/transfers/okk-leads/${this.editingOkkLead._id}`, data: this.editingOkkLead })
+        await this.$store.dispatch('updateDataList', {
+          col: `api/transfers/okk-leads/${this.editingOkkLead._id}`,
+          data: { ...this.editingOkkLead, leadSalaryPrice }
+        })
         ElMessage.success('Лид ОКК обновлён')
         this.okkEditorVisible = false
         await this.fetchActiveTab()
@@ -369,13 +427,21 @@ export default {
 .lead-holds-heading { display:flex; flex-direction:column; gap:4px; margin-bottom:16px; }
 .lead-holds-heading strong { color:var(--el-text-color-primary); font-size:18px; }
 .lead-holds-heading span { color:var(--el-text-color-secondary); font-size:13px; }
-.audio-list { display:flex; flex-direction:column; gap:5px; }
-.audio-list audio { width:175px; height:34px; }
+.recordings-phone { margin:0 0 14px; color:var(--el-text-color-secondary); }
+.okk-edit-button { width:36px; height:36px; font-size:16px; }
 .row-actions { display:flex; gap:6px; }
 .row-actions :deep(.el-button) { width:38px; height:38px; }
 .leads-tab-actions { display:flex; justify-content:flex-end; margin-bottom:12px; }
-.create-lead-button { height:40px; padding:0 18px; border-radius:9px; color:#fff !important; background:#25282d !important; border-color:#25282d !important; font-weight:700; }
-.create-lead-button:hover:not(:disabled) { background:#111318 !important; border-color:#111318 !important; }
+.create-lead-button, .okk-save-button { height:40px; padding:0 18px; border-radius:9px; color:#fff !important; background:#25282d !important; border-color:#25282d !important; font-weight:700; }
+.create-lead-button:hover:not(:disabled), .okk-save-button:hover:not(:disabled) { background:#111318 !important; border-color:#111318 !important; }
+.okk-editor-form :deep(.el-form-item) { margin-bottom:16px; }
+.okk-editor-form :deep(.el-form-item__label) { font-weight:600; }
+.okk-editor-form :deep(.el-input), .okk-editor-form :deep(.el-select) { width:100%; }
+.okk-editor-form :deep(.el-input__wrapper), .okk-editor-form :deep(.el-select__wrapper) { min-height:40px; border-radius:8px; }
+.okk-editor-form :deep(.el-textarea__inner) { padding:10px 12px; border-radius:8px; }
+.okk-editor-lock { padding:8px 12px; border:1px solid var(--el-border-color-lighter); border-radius:8px; background:var(--el-fill-color-light); }
+.okk-editor-footer { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
+.okk-editor-footer :deep(.el-button) { height:40px; margin:0; border-radius:9px; }
 .manual-lead-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .manual-lead-grid .el-date-editor { width:100%; }
 .manual-lead-intro { margin:-4px 0 18px; color:var(--el-text-color-secondary); font-size:13px; }
