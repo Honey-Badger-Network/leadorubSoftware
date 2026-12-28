@@ -4,13 +4,14 @@ const mongoose = require('mongoose')
 const crone = require('node-cron')
 const dotenv = require('dotenv')
 
-const leadsModel = require('../models/leadsModel.js')
+const LeadSource = require('../models/leadSourceModel.js')
+const Hold = require('../models/holdModel.js')
 const usersModel = require('../models/usersModel.js')
 const { calculateFinanceParts } = require('../services/financeClearService.js')
 
 const { getSkorozvonCalls, getSkorozvonCallsFromProfile, getDifferenceByCalls } = require('../services/skorozvonService.js')
 const { geteUsersCalls } = require('../services/speedCallsService.js')
-const { getLeadsToDate, aggregateUsersLeads, calculateClearByUser } = require('../services/leadsService.js')
+const { calculateClearByUser } = require('../services/leadsService.js')
 const { calculateSalaryLeadorub, calculateSalaryHoldorub, calculateBonusToTargetsLeadorub, calculateBonusToClearPrice } = require('../services/salaryService.js')
 const { getAllUsers, getUserIdByName, upserUsersStatsToDB } = require('../services/usersService.js')
 
@@ -32,8 +33,32 @@ async function setUsersStatsToDB(gte, lte) {
         return callUser.countCalls > 0
     })
 
-    const usersLeads = await getLeadsToDate(gte, lte)
-    const aggregatedUsersLeads = await aggregateUsersLeads(usersLeads)
+    const [dayLeads, dayHolds] = await Promise.all([
+        LeadSource.find({ date: { $gte: dayjs(gte).format('YYYY-MM-DD'), $lte: dayjs(lte).format('YYYY-MM-DD') } }).select('lidorub leadSalaryPrice statusOKK').lean(),
+        Hold.find({ startedAt: { $gte: new Date(`${dayjs(gte).format('YYYY-MM-DD')}T00:00:00`), $lte: new Date(`${dayjs(lte).format('YYYY-MM-DD')}T23:59:59.999`) } }).select('lidorub price residenceStatus').lean()
+    ])
+    const holdStatuses = new Set(['hold', 'confirmed', 'refused'])
+    const statsByUserId = new Map()
+    const statsFor = userId => {
+        const key = String(userId || '')
+        if (!statsByUserId.has(key)) statsByUserId.set(key, { countLeads: 0, countTargets: 0, leadSalaryPrice: 0, countHolds: 0, sumHold: 0 })
+        return statsByUserId.get(key)
+    }
+    for (const lead of dayLeads) {
+        if (!lead.lidorub) continue
+        const stats = statsFor(lead.lidorub)
+        stats.countLeads++
+        if (lead.statusOKK === true) {
+            stats.countTargets++
+            stats.leadSalaryPrice += Number(lead.leadSalaryPrice) || 0
+        }
+    }
+    for (const hold of dayHolds) {
+        if (!hold.lidorub || !holdStatuses.has(hold.residenceStatus)) continue
+        const stats = statsFor(hold.lidorub)
+        stats.countHolds++
+        stats.sumHold += Number(hold.price) || 0
+    }
 
 
     const usersCallsByEmail = new Map()
@@ -71,37 +96,32 @@ async function setUsersStatsToDB(gte, lte) {
 
     })
 
-    for (let user of usersCallsWithoutZeroCalls) {
+    const usersToUpdate = [...usersCallsWithoutZeroCalls]
+    for (const [userId] of statsByUserId) {
+        if (!userId) continue
+        const modelUser = allUsersInModel.find(item => String(item._id) === userId)
+        if (modelUser && !usersToUpdate.some(item => item.email === modelUser.email)) {
+            usersToUpdate.push({ name: modelUser.name, userName: modelUser.name, email: modelUser.email, countCalls: 0 })
+        }
+    }
 
-        let usersCallsObject = aggregatedUsersLeads.find((item) => {
-            return item.userName === user.name
-        })
-
-        let userObjectWithModel = allUsersInModel.find((user2) => {
-            return user2.email === user.email
-        })
+    for (let user of usersToUpdate) {
+        const userObjectWithModel = allUsersInModel.find(user2 => user2.email === user.email)
+            || allUsersInModel.find(user2 => user2.name === user.name)
+        const usersCallsObject = statsByUserId.get(String(userObjectWithModel?._id || ''))
 
         if (userObjectWithModel) {
             user.password = userObjectWithModel.password
         }
 
-        if (usersCallsObject) {
-            user.userName = usersCallsObject.userName
-            user.countLeads = usersCallsObject.countLeads || 0
-            user.countHolds = usersCallsObject.countHolds || 0
-            user.sumHold = usersCallsObject.sumHold || 0
-            user.countTargets = usersCallsObject.countTargets || 0
-            user.leadSalaryPrice = usersCallsObject.leadSalaryPrice || 0
-        } else {
-            user.userName = user.name
-            user.countLeads = 0
-            user.countHolds = 0
-            user.sumHold = 0
-            user.countTargets = 0
-            user.leadSalaryPrice = 0
-        }
+        user.userName = userObjectWithModel?.name || user.name
+        user.countLeads = usersCallsObject?.countLeads || 0
+        user.countHolds = usersCallsObject?.countHolds || 0
+        user.sumHold = usersCallsObject?.sumHold || 0
+        user.countTargets = usersCallsObject?.countTargets || 0
+        user.leadSalaryPrice = usersCallsObject?.leadSalaryPrice || 0
 
-        let fullUserObject = await getUserIdByName(user.userName)
+        let fullUserObject = userObjectWithModel || await getUserIdByName(user.userName)
 
         if (fullUserObject) {
             user.rankName = fullUserObject.rankName
@@ -165,7 +185,7 @@ function setUsersStatsCrone() {
     const cronMinute = '*/15 * * * *'
     const cronExpression = '*/5 * * * *'
 
-    setUsersStatsToDB(new Date(), new Date())
+    setUsersStatsToDB(new Date('2026-12-14'), new Date('2026-12-14'))
     // setUsersStatsByManyDays()
   
     crone.schedule(cronHour, () => {

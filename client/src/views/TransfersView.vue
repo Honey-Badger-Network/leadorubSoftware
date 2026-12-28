@@ -2,17 +2,16 @@
   <div class="transfers-page">
     <PageHeader eyebrow="База данных" title="Переводы" description="Лиды источников и оферы из резиденции." />
     <PagePanel compact class="transfers-filter-panel">
-      <div class="transfers-filters">
-        <el-date-picker v-model="dateRange" type="daterange" range-separator="—" start-placeholder="С даты" end-placeholder="По дату" format="DD.MM.YYYY" value-format="YYYY-MM-DD" />
-        <el-input v-if="activeTab === 'leads'" v-model="leadSearch" clearable placeholder="Поиск лидов: телефон или проект" @keyup.enter="fetchActiveTab" />
-        <el-input v-else-if="activeTab === 'holds'" v-model="holdSearch" clearable placeholder="Поиск холдов: офер, брокер или статус" @keyup.enter="fetchActiveTab" />
-        <el-input v-else v-model="okkSearch" clearable placeholder="Поиск ОКК: телефон, проект или комментарий" @keyup.enter="fetchActiveTab" />
-        <el-button type="primary" @click="fetchActiveTab">Применить</el-button>
-      </div>
+      <el-date-picker v-model="dateRange" type="daterange" range-separator="—" start-placeholder="С даты" end-placeholder="По дату" format="DD.MM.YYYY" value-format="YYYY-MM-DD" />
     </PagePanel>
     <PagePanel title="Список переводов" class="transfers-results">
-      <el-tabs v-model="activeTab" @tab-change="fetchActiveTab">
+      <el-tabs v-model="activeTab">
         <el-tab-pane label="Лиды" name="leads">
+          <div class="transfers-filters">
+        <el-input v-if="activeTab === 'leads'" v-model="leadSearch" clearable placeholder="Поиск лидов: телефон или проект" />
+        <el-select v-if="activeTab !== 'holds'" v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
+        <el-select v-model="leadOkkFilter" clearable placeholder="Любой статус ОКК"><el-option label="Целевой" :value="true" /><el-option label="Нецелевой" :value="false" /></el-select>
+      </div>
           <el-table v-loading="loading" :data="leads" row-key="_id" class="transfers-table">
             <el-table-column prop="date" label="Дата" width="125" />
             <el-table-column prop="time" label="Время" width="115" />
@@ -29,6 +28,12 @@
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="Холды" name="holds">
+          <div class="transfers-filters">
+            <el-input v-model="holdSearch" clearable placeholder="Поиск холдов: офер, брокер или статус" />
+            <el-select v-model="holdUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
+            <el-select v-model="holdBrokerFilter" clearable filterable placeholder="Все брокеры"><el-option v-for="broker in brokers" :key="broker" :label="broker" :value="broker" /></el-select>
+            <el-select v-model="holdStatusFilter" clearable placeholder="Все статусы Residence"><el-option v-for="status in residenceStatuses" :key="status" :label="status" :value="status" /></el-select>
+          </div>
           <el-table v-loading="loading" :data="holds" row-key="_id" class="transfers-table">
             <el-table-column prop="offerName" label="Офер" min-width="220" />
             <el-table-column label="Дата и время" width="190"><template #default="{ row }">{{ formatDateTime(row.startedAt) }}</template></el-table-column>
@@ -42,6 +47,11 @@
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="ОКК" name="okk">
+          <div class="transfers-filters">
+            <el-input v-model="okkSearch" clearable placeholder="Поиск ОКК: телефон, проект или комментарий" />
+            <el-select v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
+            <el-select v-model="leadOkkFilter" clearable placeholder="Любой статус ОКК"><el-option label="Целевой" :value="true" /><el-option label="Нецелевой" :value="false" /></el-select>
+          </div>
           <el-table v-loading="loading" :data="okkLeads" row-key="_id" class="transfers-table">
             <el-table-column prop="date" label="Дата" width="125" />
             <el-table-column prop="time" label="Время" width="115" />
@@ -61,6 +71,7 @@
     <el-dialog v-model="okkEditorVisible" title="Редактирование лида ОКК" width="520px">
       <el-form v-if="editingOkkLead" label-position="top">
         <el-form-item label="Лидоруб"><el-select v-model="editingOkkLead.lidorubName" filterable><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" /></el-select></el-form-item>
+        <el-form-item label="ЗП за лида"><el-input-number v-model="editingOkkLead.leadSalaryPrice" :min="0" :precision="0" controls-position="right" /></el-form-item>
         <el-form-item label="Статус ОКК"><el-switch v-model="editingOkkLead.statusOKK" active-text="Целевой" inactive-text="Нецелевой" /></el-form-item>
         <el-form-item label="Комментарий ОКК"><el-input v-model="editingOkkLead.commentOKK" type="textarea" :rows="4" /></el-form-item>
         <el-form-item label="Отредактирован вручную"><el-checkbox v-model="editingOkkLead.isEdited">Зафиксировать ручное изменение</el-checkbox></el-form-item>
@@ -77,7 +88,7 @@ import { ElMessage } from 'element-plus'
 export default {
   data() {
     const today = dayjs().format('YYYY-MM-DD')
-    return { activeTab: 'leads', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null }
+    return { activeTab: 'leads', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leadUserFilter: '', leadOkkFilter: null, holdUserFilter: '', holdBrokerFilter: '', holdStatusFilter: '', brokers: [], residenceStatuses: ['created', 'hold', 'confirmed', 'refused', 'invalid', 'breaked'], leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null, fetchTimer: null }
   },
   computed: {
     dateRange: {
@@ -85,7 +96,24 @@ export default {
       set(value) { this.gte = value?.[0] || ''; this.lte = value?.[1] || '' }
     }
   },
+  watch: {
+    activeTab() { this.queueFetch() },
+    gte() { this.queueFetch() },
+    lte() { this.queueFetch() },
+    leadSearch() { if (this.activeTab === 'leads') this.queueFetch() },
+    holdSearch() { if (this.activeTab === 'holds') this.queueFetch() },
+    okkSearch() { if (this.activeTab === 'okk') this.queueFetch() },
+    leadUserFilter() { if (this.activeTab !== 'holds') this.queueFetch() },
+    leadOkkFilter() { if (this.activeTab !== 'holds') this.queueFetch() },
+    holdUserFilter() { if (this.activeTab === 'holds') this.queueFetch() },
+    holdBrokerFilter() { if (this.activeTab === 'holds') this.queueFetch() },
+    holdStatusFilter() { if (this.activeTab === 'holds') this.queueFetch() }
+  },
   methods: {
+    queueFetch() {
+      clearTimeout(this.fetchTimer)
+      this.fetchTimer = setTimeout(() => this.fetchActiveTab(), 250)
+    },
     async fetchActiveTab() {
       if (!this.gte || !this.lte) return
       this.loading = true
@@ -93,7 +121,15 @@ export default {
         const isLeads = this.activeTab === 'leads'
         const response = await this.$store.dispatch('getDataList', {
           col: isLeads ? 'api/transfers/leads' : this.activeTab === 'holds' ? 'api/transfers/holds' : 'api/transfers/okk-leads',
-          params: { gte: this.gte, lte: this.lte, search: isLeads ? this.leadSearch : this.activeTab === 'holds' ? this.holdSearch : this.okkSearch }
+          params: {
+            gte: this.gte,
+            lte: this.lte,
+            search: isLeads ? this.leadSearch : this.activeTab === 'holds' ? this.holdSearch : this.okkSearch,
+            lidorub: this.activeTab === 'holds' ? this.holdUserFilter : this.leadUserFilter,
+            statusOKK: this.activeTab === 'holds' ? undefined : this.leadOkkFilter,
+            broker: this.activeTab === 'holds' ? this.holdBrokerFilter : undefined,
+            residenceStatus: this.activeTab === 'holds' ? this.holdStatusFilter : undefined
+          }
         })
         if (isLeads) this.leads = response.leads || []
         else if (this.activeTab === 'holds') this.holds = response.holds || []
@@ -106,7 +142,7 @@ export default {
       return value ? dayjs(value).format('DD.MM.YYYY HH:mm') : '—'
     },
     openOkkEditor(row) {
-      this.editingOkkLead = { _id: row._id, lidorubName: row.lidorub?.name || '', statusOKK: Boolean(row.statusOKK), commentOKK: row.commentOKK || '', isEdited: Boolean(row.isEdited) }
+      this.editingOkkLead = { _id: row._id, lidorubName: row.lidorub?.name || '', leadSalaryPrice: Number(row.leadSalaryPrice) || 0, statusOKK: Boolean(row.statusOKK), commentOKK: row.commentOKK || '', isEdited: Boolean(row.isEdited) }
       this.okkEditorVisible = true
       this.$store.dispatch('getDataList', { col: 'api/users/getList' }).then(response => { this.users = response.data || [] })
     },
@@ -124,17 +160,27 @@ export default {
       return ({ invalid: 'danger', hold: 'success', breaked: 'primary', created: 'info', confirmed: 'warning' })[status] || 'info'
     }
   },
-  mounted() { this.fetchActiveTab() }
+  async mounted() {
+    const [usersResult, brokerResult] = await Promise.allSettled([
+      this.$store.dispatch('getDataList', { col: 'api/users/getList' }),
+      this.$store.dispatch('getDataList', { col: 'api/residence/brokersList' })
+    ])
+    this.users = usersResult.status === 'fulfilled' ? usersResult.value.data || [] : []
+    this.brokers = brokerResult.status === 'fulfilled' ? (brokerResult.value.brokers || []).map(item => item.name).filter(Boolean) : []
+    await this.fetchActiveTab()
+  }
 }
 </script>
 
 <style scoped>
 .transfers-page { display:flex; flex-direction:column; gap:14px; }
 .transfers-filter-panel { padding:16px 20px !important; }
-.transfers-filters { display:grid; grid-template-columns:minmax(280px, 1fr) minmax(280px, 1.4fr) auto; gap:10px; align-items:center; }
+.transfers-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:4px 0 22px; }
+.transfers-filters :deep(.el-input) { width:280px; max-width:100%; }
+.transfers-filters :deep(.el-select) { width:210px; max-width:100%; }
 .transfers-filters :deep(.el-input__wrapper), .transfers-filters :deep(.el-select__wrapper), .transfers-filters :deep(.el-button) { min-height:38px; height:38px; border-radius:8px; }
 .transfers-table { width:100%; }
 .audio-list { display:flex; flex-direction:column; gap:5px; }
 .audio-list audio { width:175px; height:34px; }
-@media (max-width:760px) { .transfers-filters { grid-template-columns:1fr; } }
+@media (max-width:760px) { .transfers-filters :deep(.el-input), .transfers-filters :deep(.el-select) { width:100%; } }
 </style>

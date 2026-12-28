@@ -32,6 +32,9 @@ router.get('/api/transfers/leads', async (req, res) => {
     try {
         const { gte, lte, search = '' } = req.query
         const filter = { date: { $gte: gte, $lte: lte } }
+        if (req.query.lidorub) filter.lidorub = req.query.lidorub
+        if (req.query.statusOKK === 'true') filter.statusOKK = true
+        if (req.query.statusOKK === 'false') filter.statusOKK = false
         if (search.trim()) {
             const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
             filter.$or = [{ phone: regex }, { leadProject: regex }]
@@ -45,6 +48,9 @@ router.get('/api/transfers/holds', async (req, res) => {
     try {
         const { gte, lte, search = '' } = req.query
         const filter = { startedAt: { $gte: new Date(`${gte}T00:00:00`), $lte: new Date(`${lte}T23:59:59.999`) } }
+        if (req.query.lidorub) filter.lidorub = req.query.lidorub
+        if (req.query.broker) filter.broker = req.query.broker
+        if (req.query.residenceStatus) filter.residenceStatus = req.query.residenceStatus
         if (search.trim()) {
             const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
             filter.$or = [{ offerName: regex }, { broker: regex }, { residenceStatus: regex }]
@@ -61,6 +67,9 @@ router.get('/api/transfers/okk-leads', async (req, res) => {
     try {
         const { gte, lte, search = '' } = req.query
         const filter = { date: { $gte: gte, $lte: lte } }
+        if (req.query.lidorub) filter.lidorub = req.query.lidorub
+        if (req.query.statusOKK === 'true') filter.statusOKK = true
+        if (req.query.statusOKK === 'false') filter.statusOKK = false
         if (search.trim()) {
             const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
             filter.$or = [{ phone: regex }, { leadProject: regex }, { commentOKK: regex }]
@@ -72,11 +81,14 @@ router.get('/api/transfers/okk-leads', async (req, res) => {
 
 router.put('/api/transfers/okk-leads/:id', async (req, res) => {
     try {
-        const { lidorubName, statusOKK, commentOKK, isEdited } = req.body || {}
+        const { lidorubName, leadSalaryPrice, statusOKK, commentOKK, isEdited } = req.body || {}
+        const salary = Number(leadSalaryPrice)
+        if (!Number.isFinite(salary) || salary < 0) return res.status(400).json({ msg: 'Укажите корректную ЗП за лида' })
         const user = lidorubName ? await usersModel.findOne({ name: lidorubName }).select('_id').lean() : null
         if (lidorubName && !user) return res.status(400).json({ msg: 'Лидоруб не найден' })
         const updated = await LeadSource.findByIdAndUpdate(req.params.id, { $set: {
             ...(user ? { lidorub: user._id } : {}),
+            leadSalaryPrice: salary,
             statusOKK: Boolean(statusOKK),
             commentOKK: String(commentOKK || ''),
             isEdited: Boolean(isEdited)
