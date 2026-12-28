@@ -1,7 +1,7 @@
 const { timingSafeEqual } = require('node:crypto')
 const usersModel = require('../models/usersModel')
+const { findAccessSession } = require('./apiTokens')
 
-const SESSION_COOKIE = 'crm.sid'
 const botReadPaths = new Set([
     '/leads/get',
     '/transfers/leads',
@@ -38,26 +38,26 @@ async function authorizeApi(req, res, next) {
 
     res.set('Cache-Control', 'no-store')
     if (req.get('X-API-Key') !== undefined) {
-        if (!hasBotKey(req)) return res.status(401).json({ msg: 'Неверный ключ API' })
+        if (!hasBotKey(req)) return res.status(403).json({ msg: 'Неверный ключ API' })
         if (!botCanAccess(req.method, path)) {
             return res.status(403).json({ msg: 'Маршрут недоступен боту' })
         }
         return next()
     }
 
-    const userId = req.session?.userId
-    if (!userId) return res.status(401).json({ msg: 'Войдите в CRM' })
     try {
-        const user = await usersModel.findById(userId).select('rankName').lean()
-        if (!user) return res.status(401).json({ msg: 'Войдите в CRM' })
+        const session = await findAccessSession(req.get('Authorization'))
+        const user = session && await usersModel.findById(session.user).select('rankName').lean()
+        if (!user) return res.status(403).json({ code: 'AUTH_REQUIRED', msg: 'Требуется действующий Bearer-токен' })
         if (needsAdmin(req.method, path) && user.rankName !== 'admin') {
             return res.status(403).json({ msg: 'Требуются права администратора' })
         }
         req.crmUser = user
+        req.apiSessionId = session._id
         return next()
     } catch (error) {
         return next(error)
     }
 }
 
-module.exports = { authorizeApi, SESSION_COOKIE }
+module.exports = { authorizeApi }

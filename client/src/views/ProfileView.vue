@@ -31,10 +31,10 @@
             ModalCreateTransferVue
         },
         mounted() {
-            const userObjectString = localStorage.getItem('userObject');
+            const user = this.$store.getters.getUserObject
 
-            if (userObjectString) {
-                this.userData = JSON.parse(userObjectString);
+            if (user) {
+                this.userData = user
                 this.userName = this.userData.name
                 console.log(this.userData);
             }

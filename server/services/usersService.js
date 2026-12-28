@@ -18,53 +18,38 @@ async function getAllUsers() {
 }
 
 async function upserUsersStatsToDB(userObject) {
+    await usersStats.deleteMany({
+        date: userObject.date,
+        email: userObject.email,
+    })
 
-    try {
+    const newEntry = new usersStats({
+        name: userObject.userName,
+        countLeads: userObject.countLeads,
+        countHolds: userObject.countHolds,
+        sumHold: userObject.sumHold,
+        countTargets: userObject.countTargets,
+        email: userObject.email,
+        countCalls: userObject.countCalls,
+        countMissedCalls: userObject.countMissedCalls,
 
-        // const oldEntry = await usersStats.findOneAndDelete({
-        //     date: userObject.date,
-        //     email: userObject.email,
-        // })
+        countCallsWithMan: userObject.countCallsWithMan,
+        countCallsResultReCall: userObject.countCallsResultReCall,
+        totalMinutesOnLine: userObject.totalMinutesOnLine,
+        financeClear: userObject.financeClear,
+        ropSalary: userObject.ropSalary,
+        baseMinuse: userObject.baseMinuse,
 
-        // TODO лучше удалять все потмоу что может быть глюк и какойо не удалится и тогда будет дубли !!!
+        rankName: userObject.rankName,
+        salary: userObject.salary,
+        clear: userObject.clear,
+        scriptBonus: userObject.scriptBonus,
+        date: userObject.date,
+        user: userObject._id,
+        salaryToLeads: userObject.leadSalaryPrice
+    })
 
-        const resultByDeleteOldEntryes = await usersStats.deleteMany({
-            date: userObject.date,
-            email: userObject.email,
-        })
-
-        const newEntry = new usersStats({
-            name: userObject.userName,
-            countLeads: userObject.countLeads,
-            countHolds: userObject.countHolds,
-            sumHold: userObject.sumHold,
-            countTargets: userObject.countTargets,
-            email: userObject.email,
-            countCalls: userObject.countCalls,
-            countMissedCalls: userObject.countMissedCalls,
-
-            countCallsWithMan: userObject.countCallsWithMan,
-            countCallsResultReCall: userObject.countCallsResultReCall,
-            totalMinutesOnLine: userObject.totalMinutesOnLine,
-            financeClear: userObject.financeClear,
-            ropSalary: userObject.ropSalary,
-            baseMinuse: userObject.baseMinuse,
-
-            rankName: userObject.rankName,
-            salary: userObject.salary,
-            clear: userObject.clear,
-            scriptBonus: userObject.scriptBonus,
-            date: userObject.date,
-            user: userObject._id,
-            salaryToLeads: userObject.leadSalaryPrice
-        })
-
-        await newEntry.save()
-        
-    } catch (e) {
-        console.log(e.message)
-    }
-
+    await newEntry.save()
 }
 
 async function getUserIdByName(name) {

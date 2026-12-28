@@ -90,13 +90,13 @@ export default {
 
         const responseUser = response.user
 
-        if (responseUser && responseUser.length !== 0) {
+        if (responseUser?.length && response.accessToken) {
           const userData = {
             email: responseUser[0].email,
             rankName: responseUser[0].rankName,
             name: responseUser[0].name
           }
-          this.$store.commit('setUserObject', userData)
+          this.$store.commit('setAuthSession', { userObject: userData, accessToken: response.accessToken })
           await this.$router.push({ name: 'home' })
           window.location.reload()
         } else {
@@ -110,7 +110,6 @@ export default {
     }
   },
   beforeMount() {
-    localStorage.clear()
     this.$store.commit('clearUserObject')
   }
 }

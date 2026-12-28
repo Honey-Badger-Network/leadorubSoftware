@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import store from '../store'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -93,7 +94,7 @@ const router = createRouter({
 
 // Глобальный guard
 router.beforeEach((to, from, next) => {
-  const userObject = JSON.parse(localStorage.getItem('userObject'));
+  const userObject = store.getters.getUserObject
   const authorized = !!userObject; // true, если есть пользователь
   const rankName = userObject?.rankName || null
 

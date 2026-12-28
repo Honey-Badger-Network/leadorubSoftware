@@ -161,7 +161,7 @@
                     this.$store.commit('clearUserObject')
                     await this.$router.push('/login')
                 } catch (error) {
-                    if (error.response?.status !== 401) ElMessage.error('Не удалось выйти из CRM')
+                    if (error.response?.data?.code !== 'AUTH_REQUIRED') ElMessage.error('Не удалось выйти из CRM')
                 }
             },
             getColorType(count) {

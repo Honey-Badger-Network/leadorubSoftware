@@ -4,11 +4,10 @@ const cookieParser = require('cookie-parser')
 const path = require('path')
 const mongoose = require('mongoose')
 const dotenv = require('dotenv')
-const session = require('express-session')
-const { randomBytes } = require('node:crypto')
-const { authorizeApi, SESSION_COOKIE } = require('./services/apiAccess')
+const { authorizeApi } = require('./services/apiAccess')
 
 const { setSourceHoldCrone } = require('./crones/sourceHoldSync.js')
+const { setHoldReconciliationCron } = require('./crones/holdReconciliation.js')
 const { setUsersStatsCrone } = require('./crones/setUsersStats.js')
 const { setBonusesDataCron } = require('./crones/setBonuses.js')
 const { setBasesStatsCrone } = require('./crones/setBasesStats.js')
@@ -42,27 +41,14 @@ const MONGO_PASS = process.env.DATABASE_PASSWORD
 const MONGO_PORT = process.env.DATABASE_PORT
 const DATABASE_NAME = process.env.DATABASE_NAME
 
+app.use('/api', authorizeApi)
 app.use(express.json({ limit: '10mb' }))
 app.use(bodyParser.urlencoded({ extended: false }))
 app.use(bodyParser.json())
 
 app.use('/public', express.static('public'))
 
-const secureCookie = process.env.SESSION_COOKIE_SECURE === 'true'
-if (secureCookie) app.set('trust proxy', 1)
-
-app.use(
-    session({
-        name: SESSION_COOKIE,
-        secret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
-        resave: false,
-        saveUninitialized: false,
-        cookie: { httpOnly: true, sameSite: 'strict', secure: secureCookie, maxAge: 60 * 60 * 1000 }
-    })
-);
-
 app.use(cookieParser());
-app.use('/api', authorizeApi)
 
 // Обслуживание статических файлов из client/dist
 app.use(express.static(path.join(__dirname, '../client/dist')));
@@ -102,6 +88,7 @@ async function startConnectToDB() {
         const uri = `mongodb://${MONGO_USER}:${MONGO_PASS}@${MONGO_URL}:${MONGO_PORT}/${DATABASE_NAME}?authSource=admin`;
         await mongoose.connect(uri);
         setSourceHoldCrone()
+        setHoldReconciliationCron()
         setUpdateTokensValues()
         setBasesStatsCrone()
         setCallsProjectsCron()

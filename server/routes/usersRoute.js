@@ -8,7 +8,7 @@ const multer = require('multer')
 
 const usersModel = require('../models/usersModel')
 const leadsModel = require('../models/leadsModel')
-const { SESSION_COOKIE } = require('../services/apiAccess')
+const { issueAccessToken, revokeAccessSession } = require('../services/apiTokens')
 
 const router = Router();
 
@@ -25,26 +25,21 @@ router.post('/api/users/auth', async (req, res) => {
         const user = await usersModel.findOne({ email, password }).select('email name rankName').lean()
         if (!user) return res.status(401).json({ msg: 'Неверный логин или пароль' })
 
-        await new Promise((resolve, reject) => {
-            req.session.regenerate(error => error ? reject(error) : resolve())
-        })
-        req.session.userId = String(user._id)
-        await new Promise((resolve, reject) => {
-            req.session.save(error => error ? reject(error) : resolve())
-        })
-        return res.json({ user: [user] })
+        const token = await issueAccessToken(user._id)
+        return res.json({ user: [user], ...token })
     } catch (error) {
         console.error('Ошибка входа в CRM:', error.message)
         return res.status(500).json({ msg: 'Не удалось войти в систему' })
     }
 })
 
-router.post('/api/users/logout', (req, res, next) => {
-    req.session.destroy(error => {
-        if (error) return next(error)
-        res.clearCookie(SESSION_COOKIE)
+router.post('/api/users/logout', async (req, res, next) => {
+    try {
+        await revokeAccessSession(req.apiSessionId)
         return res.sendStatus(204)
-    })
+    } catch (error) {
+        return next(error)
+    }
 })
 
 

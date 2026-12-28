@@ -27,13 +27,19 @@
             </el-table-column>
             <el-table-column prop="platformName" label="Платформа" width="130" />
             <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || 'Не найден' }}</template></el-table-column>
-            <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || '—' }}</template></el-table-column>
+            <el-table-column label="Статус ОКК" width="140">
+              <template #default="{ row }">
+                <el-tag v-if="typeof row.statusOKK === 'boolean'" :type="row.statusOKK ? 'success' : 'danger'">
+                  {{ row.statusOKK ? 'Целевой' : 'Нецелевой' }}
+                </el-tag>
+                <span v-else>—</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="leadProject" label="Проект" min-width="180" />
             <el-table-column label="Уникальность" width="135"><template #default="{ row }"><el-tag :type="row.isUnique ? 'success' : 'warning'">{{ row.isUnique ? 'Уникальный' : 'Повтор' }}</el-tag></template></el-table-column>
             <el-table-column label="Состояние уникальности" prop="uniqueState" min-width="190" />
             <el-table-column label="Последний звонок" min-width="150"><template #default="{ row }">{{ row.lastPhoneCalled === 'first' ? 'Первый лид' : row.lastPhoneCalled || '—' }}</template></el-table-column>
             <el-table-column label="Цена лида" width="130" align="right"><template #default="{ row }">{{ Number(row.leadSalaryPrice || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
-            <el-table-column label="ОКК" width="120"><template #default="{ row }"><el-tag :type="row.statusOKK ? 'success' : 'info'">{{ row.statusOKK ? 'Целевой' : 'Не проверен' }}</el-tag></template></el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="Холды" name="holds">
@@ -58,7 +64,7 @@
             <el-table-column v-if="isAdmin" label="Действия" width="105" fixed="right"><template #default="{ row }"><div class="row-actions"><el-button circle size="small" aria-label="Редактировать холд" title="Редактировать" @click="openHoldEditor(row)"><el-icon><Edit /></el-icon></el-button><el-button circle size="small" type="danger" plain aria-label="Удалить холд" title="Удалить" @click="confirmDeleteHold(row)"><el-icon><Delete /></el-icon></el-button></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
-        <el-tab-pane label="ОКК" name="okk" :disabled="!isAdmin">
+        <el-tab-pane v-if="isAdmin" label="ОКК" name="okk">
           <div class="transfers-filters">
             <el-input v-model="okkSearch" clearable placeholder="Поиск ОКК: телефон, проект или комментарий" />
             <el-select v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
@@ -133,7 +139,7 @@
       <CallRecordingsPlayer v-if="recordingsVisible && recordingsLead" :urls="recordingsLead.audioUrls" />
     </el-dialog>
     <el-dialog v-model="okkEditorVisible" title="Редактирование лида ОКК" width="min(520px, 94vw)">
-      <el-form v-if="editingOkkLead" class="okk-editor-form" label-position="top" :disabled="savingOkk" @submit.prevent="saveOkkLead">
+      <el-form v-if="editingOkkLead" class="transfer-editor-form" label-position="top" :disabled="savingOkk" @submit.prevent="saveOkkLead">
         <el-form-item label="Лидоруб">
           <el-select v-model="editingOkkLead.lidorubName" filterable placeholder="Выберите лидоруба">
             <el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" />
@@ -158,21 +164,47 @@
         </div>
       </el-form>
       <template #footer>
-        <div class="okk-editor-footer">
+        <div class="transfer-editor-footer">
           <el-button :disabled="savingOkk" @click="okkEditorVisible = false">Отмена</el-button>
-          <el-button class="okk-save-button" :loading="savingOkk" @click="saveOkkLead">Сохранить</el-button>
+          <el-button class="transfer-save-button" :loading="savingOkk" @click="saveOkkLead">Сохранить</el-button>
         </div>
       </template>
     </el-dialog>
-    <el-dialog v-model="holdEditorVisible" title="Редактирование холда" width="560px">
-      <el-form v-if="editingHold" label-position="top">
-        <el-form-item label="Имя офера"><el-input v-model="editingHold.offerName" /></el-form-item>
-        <el-form-item label="Лидоруб"><el-select v-model="editingHold.lidorubName" filterable placeholder="Выберите лидоруб"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" /></el-select></el-form-item>
-        <el-form-item label="Брокер"><el-select v-model="editingHold.broker" filterable allow-create><el-option v-for="broker in brokers" :key="broker" :label="broker" :value="broker" /></el-select></el-form-item>
-        <el-form-item label="Сумма офера"><el-input-number v-model="editingHold.price" :min="0" :precision="2" controls-position="right" /></el-form-item>
-        <el-form-item label="Статус Residence"><el-select v-model="editingHold.residenceStatus"><el-option v-for="status in residenceStatuses" :key="status" :label="status" :value="status" /></el-select></el-form-item>
+    <el-dialog v-model="holdEditorVisible" title="Редактирование холда" width="min(500px, 94vw)">
+      <el-form v-if="editingHold" class="transfer-editor-form" label-position="top" :disabled="savingHold" @submit.prevent>
+        <el-form-item label="Название офера">
+          <el-input v-model="editingHold.offerName" />
+        </el-form-item>
+        <el-form-item label="Лидоруб">
+          <el-select v-model="editingHold.lidorubName" filterable placeholder="Выберите лидоруба">
+            <el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="Брокер">
+          <el-select v-model="editingHold.broker" filterable allow-create placeholder="Выберите брокера">
+            <el-option v-for="broker in brokers" :key="broker" :label="broker" :value="broker" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="Сумма офера, ₽">
+          <el-input
+            :model-value="editingHold.price"
+            inputmode="numeric"
+            placeholder="Введите сумму"
+            @update:model-value="updateHoldPrice"
+          />
+        </el-form-item>
+        <el-form-item label="Статус Residence">
+          <el-select v-model="editingHold.residenceStatus">
+            <el-option v-for="status in residenceStatuses" :key="status" :label="holdStatusLabel(status)" :value="status" />
+          </el-select>
+        </el-form-item>
       </el-form>
-      <template #footer><el-button @click="holdEditorVisible = false">Отмена</el-button><el-button type="primary" :loading="savingHold" @click="saveHold">Сохранить</el-button></template>
+      <template #footer>
+        <div class="transfer-editor-footer">
+          <el-button :disabled="savingHold" @click="holdEditorVisible = false">Отмена</el-button>
+          <el-button class="transfer-save-button" :loading="savingHold" @click="saveHold">Сохранить</el-button>
+        </div>
+      </template>
     </el-dialog>
     <el-dialog v-model="manualLeadVisible" title="Новый ручной лид" width="680px" class="manual-lead-dialog">
       <div class="manual-lead-intro">Заполните данные лида. Поля со звёздочкой обязательны.</div>
@@ -231,7 +263,7 @@ export default {
   components: { CallRecordingsPlayer, Delete, Edit },
   data() {
     const today = dayjs().format('YYYY-MM-DD')
-    const user = JSON.parse(localStorage.getItem('userObject') || 'null')
+    const user = this.$store.getters.getUserObject
     return {
       leadHoldsVisible: false,
       selectedLead: null,
@@ -352,6 +384,9 @@ export default {
       this.editingHold = { _id: row._id, offerName: row.offerName || '', lidorubName: row.lidorub?.name || row.lead?.lidorub?.name || '', broker: row.broker || '', price: Number(row.price) || 0, residenceStatus: row.residenceStatus || 'created' }
       this.holdEditorVisible = true
     },
+    updateHoldPrice(value) {
+      if (/^\d*$/.test(value)) this.editingHold.price = value
+    },
     async confirmDeleteHold(row) {
       if (!this.isAdmin) return
       try {
@@ -366,9 +401,20 @@ export default {
       }
     },
     async saveHold() {
+      if (this.savingHold || !this.editingHold) return
+      const { price } = this.editingHold
+      const amount = Number(price)
+      if (price === '' || !Number.isFinite(amount) || amount < 0) {
+        ElMessage.warning('Укажите корректную сумму офера')
+        return
+      }
+
       this.savingHold = true
       try {
-        await this.$store.dispatch('updateDataList', { col: `api/transfers/holds/${this.editingHold._id}`, data: this.editingHold })
+        await this.$store.dispatch('updateDataList', {
+          col: `api/transfers/holds/${this.editingHold._id}`,
+          data: { ...this.editingHold, price: amount }
+        })
         ElMessage.success('Холд обновлён')
         this.holdEditorVisible = false
         await this.fetchActiveTab()
@@ -432,16 +478,16 @@ export default {
 .row-actions { display:flex; gap:6px; }
 .row-actions :deep(.el-button) { width:38px; height:38px; }
 .leads-tab-actions { display:flex; justify-content:flex-end; margin-bottom:12px; }
-.create-lead-button, .okk-save-button { height:40px; padding:0 18px; border-radius:9px; color:#fff !important; background:#25282d !important; border-color:#25282d !important; font-weight:700; }
-.create-lead-button:hover:not(:disabled), .okk-save-button:hover:not(:disabled) { background:#111318 !important; border-color:#111318 !important; }
-.okk-editor-form :deep(.el-form-item) { margin-bottom:16px; }
-.okk-editor-form :deep(.el-form-item__label) { font-weight:600; }
-.okk-editor-form :deep(.el-input), .okk-editor-form :deep(.el-select) { width:100%; }
-.okk-editor-form :deep(.el-input__wrapper), .okk-editor-form :deep(.el-select__wrapper) { min-height:40px; border-radius:8px; }
-.okk-editor-form :deep(.el-textarea__inner) { padding:10px 12px; border-radius:8px; }
+.create-lead-button, .transfer-save-button { height:40px; padding:0 18px; border-radius:9px; color:#fff !important; background:#25282d !important; border-color:#25282d !important; font-weight:700; }
+.create-lead-button:hover:not(:disabled), .transfer-save-button:hover:not(:disabled) { background:#111318 !important; border-color:#111318 !important; }
+.transfer-editor-form :deep(.el-form-item) { margin-bottom:16px; }
+.transfer-editor-form :deep(.el-form-item__label) { font-weight:600; }
+.transfer-editor-form :deep(.el-input), .transfer-editor-form :deep(.el-select) { width:100%; }
+.transfer-editor-form :deep(.el-input__wrapper), .transfer-editor-form :deep(.el-select__wrapper) { min-height:40px; border-radius:8px; }
+.transfer-editor-form :deep(.el-textarea__inner) { padding:10px 12px; border-radius:8px; }
 .okk-editor-lock { padding:8px 12px; border:1px solid var(--el-border-color-lighter); border-radius:8px; background:var(--el-fill-color-light); }
-.okk-editor-footer { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
-.okk-editor-footer :deep(.el-button) { height:40px; margin:0; border-radius:9px; }
+.transfer-editor-footer { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
+.transfer-editor-footer :deep(.el-button) { height:40px; margin:0; border-radius:9px; }
 .manual-lead-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .manual-lead-grid .el-date-editor { width:100%; }
 .manual-lead-intro { margin:-4px 0 18px; color:var(--el-text-color-secondary); font-size:13px; }

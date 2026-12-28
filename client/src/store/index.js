@@ -7,6 +7,7 @@ const store = createStore({
   state: {
     apiBaseURL: '/',
     userObject: null,
+    accessToken: null,
     brokersList: [],
   },
   getters: {
@@ -19,18 +20,17 @@ const store = createStore({
     setApiBaseURL(state, url) {
       state.apiBaseURL = url
     },
-    setUserObject(state, userObject) {
+    setAuthSession(state, { userObject, accessToken }) {
       state.userObject = userObject
-      // сохраняем в localStorage
-      if (userObject) {
-        localStorage.setItem('userObject', JSON.stringify(userObject))
-      } else {
-        localStorage.removeItem('userObject')
-      }
+      state.accessToken = accessToken
+      sessionStorage.setItem('userObject', JSON.stringify(userObject))
+      sessionStorage.setItem('accessToken', accessToken)
     },
     clearUserObject(state) {
       state.userObject = null
-      localStorage.removeItem('userObject')
+      state.accessToken = null
+      sessionStorage.removeItem('userObject')
+      sessionStorage.removeItem('accessToken')
     },
     // мутация которая изменяет знаечние в store переменую
     setBrokersList(state, brokers) {
@@ -111,19 +111,29 @@ const store = createStore({
 
 // TODO: здесь можно сделат ьчтобы при ините фронтенда приложения в vuex сразу выызвались какие то экшены (и не только)
 
+api.interceptors.request.use(config => {
+  const token = store.state.accessToken
+  const url = new URL(config.url, window.location.origin)
+  if (token && url.origin === window.location.origin && url.pathname.startsWith('/api/')) {
+    config.headers.set('Authorization', `Bearer ${token}`)
+  }
+  return config
+})
+
 api.interceptors.response.use(undefined, error => {
-  if (error.response?.status === 401 && window.location.pathname !== '/login') {
+  error.config?.headers?.delete?.('Authorization')
+  if (error.response?.status === 403 && error.response.data?.code === 'AUTH_REQUIRED' && window.location.pathname !== '/login') {
     store.commit('clearUserObject')
     window.location.replace('/login')
   }
   return Promise.reject(error)
 })
 
-// Инициализация userObject из localStorage при старте
-const storedUser = localStorage.getItem('userObject')
-if (storedUser) {
-  const { email, name, rankName } = JSON.parse(storedUser)
-  store.commit('setUserObject', { email, name, rankName })
+localStorage.removeItem('userObject')
+const storedUser = sessionStorage.getItem('userObject')
+const accessToken = sessionStorage.getItem('accessToken')
+if (storedUser && accessToken) {
+  store.commit('setAuthSession', { userObject: JSON.parse(storedUser), accessToken })
   if (window.location.pathname !== '/login') store.dispatch('getBrokersList')
 }
 

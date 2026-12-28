@@ -15,7 +15,22 @@ const { calculateClearByUser } = require('../services/leadsService.js')
 const { calculateSalaryLeadorub, calculateSalaryHoldorub, calculateBonusToTargetsLeadorub, calculateBonusToClearPrice } = require('../services/salaryService.js')
 const { getAllUsers, getUserIdByName, upserUsersStatsToDB } = require('../services/usersService.js')
 
+const pendingUpdatesByDate = new Map()
+
 async function setUsersStatsToDB(gte, lte) {
+    const date = dayjs(gte).format('YYYY-MM-DD')
+    const previous = pendingUpdatesByDate.get(date) || Promise.resolve()
+    // Both scheduled jobs can request the same payroll date at 21:00.
+    const update = previous.catch(() => {}).then(() => saveUsersStats(gte, lte))
+    pendingUpdatesByDate.set(date, update)
+    try {
+        return await update
+    } finally {
+        if (pendingUpdatesByDate.get(date) === update) pendingUpdatesByDate.delete(date)
+    }
+}
+
+async function saveUsersStats(gte, lte) {
     
     const usersCalls = await getSkorozvonCalls(gte, lte)
     const allUsersInModel = await usersModel.find()
@@ -185,11 +200,13 @@ function setUsersStatsCrone() {
     const cronMinute = '*/15 * * * *'
     const cronExpression = '*/5 * * * *'
 
-    setUsersStatsToDB(new Date('2026-12-14'), new Date('2026-12-14'))
+    const update = date => setUsersStatsToDB(date, date)
+        .catch(error => console.error('Ошибка обновления зарплатной статистики:', error.message))
+    update(new Date('2026-12-14'))
     // setUsersStatsByManyDays()
   
     crone.schedule(cronHour, () => {
-        setUsersStatsToDB(new Date(), new Date())
+        return update(new Date())
     })
 }
 
