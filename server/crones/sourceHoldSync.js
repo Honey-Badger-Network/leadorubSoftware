@@ -156,10 +156,11 @@ async function updateLeads(gte, lte) {
 }
 
 async function updateHolds(gte, lte) {
+    const reconciled = await reconcilePreviousDayHolds(lte)
     const leads = await LeadSource.find({ date: { $gte: gte, $lte: lte } }).select('_id phone lidorub').lean()
     if (!leads.length) {
         console.log('updateHolds: за период нет лидов leadSourceModel', { gte, lte })
-        return 0
+        return { updated: 0, reconciled }
     }
     const residenceResponse = await getResidenceLeads(gte, lte, { strict: true })
     const residenceRecords = Array.isArray(residenceResponse?.data) ? residenceResponse.data : []
@@ -172,15 +173,16 @@ async function updateHolds(gte, lte) {
             if (Number.isNaN(startedAt.getTime())) continue
             const offerName = record.offerId?.name || ''
             const status = record.status || 'created'
+            const broker = record.userId?.name || ''
             if (!offerName || !status) continue
             const holdPriceStatuses = new Set(['hold', 'confirmed', 'refused'])
             await Hold.findOneAndUpdate(
-                { offerName, residenceStatus: status, phone: lead.phone },
+                { offerName, residenceStatus: status, phone: lead.phone, broker, startedAt },
                 { $set: {
                     offerName,
                     startedAt,
                     phone: lead.phone,
-                    broker: record.userId?.name || '',
+                    broker,
                     residenceStatus: status,
                     price: holdPriceStatuses.has(status) ? Number(record.price?.offer) || 0 : 0,
                     lead: lead._id,
@@ -191,10 +193,62 @@ async function updateHolds(gte, lte) {
             saved++
         }
     }
-    return saved
+    return { updated: saved, reconciled }
 }
 
-async function runSourceHoldSync(date = new Date()) {
+async function reconcilePreviousDayHolds(today) {
+    const previousDate = dayjs(today).subtract(7, 'day').format('YYYY-MM-DD')
+    const oldLeads = await LeadSource.find({ date: previousDate }).select('_id phone lidorub').lean()
+    if (!oldLeads.length) return 0
+
+    const residenceResponse = await getResidenceLeads(previousDate, today, { strict: true })
+    const residenceRecords = Array.isArray(residenceResponse?.data) ? residenceResponse.data : []
+    let created = 0
+
+    for (const lead of oldLeads) {
+        const sourcePhone = normalizedPhone(lead.phone)
+        const generatedPhone = `${sourcePhone} MS`
+        const matchingRecords = residenceRecords.filter(record => normalizedPhone(record.phone) === sourcePhone)
+
+        for (const record of matchingRecords) {
+            const offerName = record.offerId?.name || ''
+            const status = record.status || 'created'
+            const broker = record.userId?.name || ''
+            const startedAt = new Date(record.startedAt)
+            if (!offerName || !status || Number.isNaN(startedAt.getTime())) continue
+
+            const alreadyExists = await Hold.exists({
+                offerName,
+                residenceStatus: status,
+                phone: sourcePhone,
+                broker,
+                startedAt
+            })
+            if (alreadyExists) continue
+
+            const holdPriceStatuses = new Set(['hold', 'confirmed', 'refused'])
+            await Hold.findOneAndUpdate(
+                { offerName, residenceStatus: status, phone: generatedPhone, broker, startedAt },
+                { $setOnInsert: {
+                    offerName,
+                    startedAt,
+                    phone: generatedPhone,
+                    broker,
+                    residenceStatus: status,
+                    price: holdPriceStatuses.has(status) ? Number(record.price?.offer) || 0 : 0,
+                    lead: lead._id,
+                    lidorub: lead.lidorub || null,
+                    isAfterSync: true
+                } },
+                { upsert: true, new: true, setDefaultsOnInsert: true }
+            )
+            created++
+        }
+    }
+    return created
+}
+
+async function runSourceHoldSync(date = new Date('2026-12-23')) {
     if (running) return { skipped: 'already-running' }
     running = true
     try {
@@ -205,8 +259,13 @@ async function runSourceHoldSync(date = new Date()) {
         } catch (error) {
             console.error('Ошибка updateLeads, продолжаю updateHolds:', error.message)
         }
-        const holdsSaved = await updateHolds(today, today)
-        const result = { date: today, leadsSaved, holdsSaved }
+        const holdCounts = await updateHolds(today, today)
+        const result = {
+            date: today,
+            leadsSaved,
+            holdsSaved: holdCounts.updated,
+            holdsAddedByReconciliation: holdCounts.reconciled
+        }
         console.log('Обновление лидов и холдов завершено:', result)
         return result
     } finally {
@@ -221,4 +280,4 @@ function setSourceHoldCrone() {
     }, { timezone: 'Europe/Moscow' })
 }
 
-module.exports = { setSourceHoldCrone, runSourceHoldSync, updateLeads, updateHolds }
+module.exports = { setSourceHoldCrone, runSourceHoldSync, updateLeads, updateHolds, reconcilePreviousDayHolds }

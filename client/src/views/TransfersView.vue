@@ -33,6 +33,7 @@
             <el-select v-model="holdUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
             <el-select v-model="holdBrokerFilter" clearable filterable placeholder="Все брокеры"><el-option v-for="broker in brokers" :key="broker" :label="broker" :value="broker" /></el-select>
             <el-select v-model="holdStatusFilter" clearable placeholder="Все статусы Residence"><el-option v-for="status in residenceStatuses" :key="status" :label="status" :value="status" /></el-select>
+            <el-select v-model="holdSyncFilter" clearable placeholder="Все типы холдов"><el-option label="Обычные" :value="false" /><el-option label="MS после сверки" :value="true" /></el-select>
           </div>
           <el-table v-loading="loading" :data="holds" row-key="_id" class="transfers-table">
             <el-table-column prop="offerName" label="Офер" min-width="220" />
@@ -40,10 +41,12 @@
             <el-table-column prop="broker" label="Брокер" min-width="180" />
             <el-table-column label="Статус" width="150"><template #default="{ row }"><el-tag :type="holdStatusType(row.residenceStatus)">{{ row.residenceStatus }}</el-tag></template></el-table-column>
             <el-table-column label="Сумма офера" width="160" align="right"><template #default="{ row }">{{ Number(row.price || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
-            <el-table-column label="Лид" min-width="170"><template #default="{ row }">{{ row.lead?.phone || 'Не найден' }}</template></el-table-column>
+            <el-table-column label="Телефон" min-width="170"><template #default="{ row }"><el-tag v-if="row.isAfterSync" size="small" type="warning">{{ row.phone }}</el-tag><template v-else>{{ row.phone }}</template></template></el-table-column>
+            <el-table-column label="Лид" min-width="170"><template #default="{ row }">{{ row.lead?.phone || 'Не найден' }} <el-tag v-if="row.isAfterSync" size="small" type="warning">MS</el-tag></template></el-table-column>
             <el-table-column label="Дата лида" width="125"><template #default="{ row }">{{ row.lead?.date || '—' }}</template></el-table-column>
             <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || row.lead?.lidorub?.name || 'Не найден' }}</template></el-table-column>
             <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || row.lead?.lidorub?.rankName || '—' }}</template></el-table-column>
+            <el-table-column label="Действие" width="120" fixed="right"><template #default="{ row }"><el-button size="small" @click="openHoldEditor(row)">Редактировать</el-button></template></el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="ОКК" name="okk">
@@ -78,6 +81,16 @@
       </el-form>
       <template #footer><el-button @click="okkEditorVisible = false">Отмена</el-button><el-button type="primary" :loading="savingOkk" @click="saveOkkLead">Сохранить</el-button></template>
     </el-dialog>
+    <el-dialog v-model="holdEditorVisible" title="Редактирование холда" width="560px">
+      <el-form v-if="editingHold" label-position="top">
+        <el-form-item label="Имя офера"><el-input v-model="editingHold.offerName" /></el-form-item>
+        <el-form-item label="Лидоруб"><el-select v-model="editingHold.lidorubName" filterable placeholder="Выберите лидоруб"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user.name" /></el-select></el-form-item>
+        <el-form-item label="Брокер"><el-select v-model="editingHold.broker" filterable allow-create><el-option v-for="broker in brokers" :key="broker" :label="broker" :value="broker" /></el-select></el-form-item>
+        <el-form-item label="Сумма офера"><el-input-number v-model="editingHold.price" :min="0" :precision="2" controls-position="right" /></el-form-item>
+        <el-form-item label="Статус Residence"><el-select v-model="editingHold.residenceStatus"><el-option v-for="status in residenceStatuses" :key="status" :label="status" :value="status" /></el-select></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="holdEditorVisible = false">Отмена</el-button><el-button type="primary" :loading="savingHold" @click="saveHold">Сохранить</el-button></template>
+    </el-dialog>
   </div>
 </template>
 
@@ -88,7 +101,7 @@ import { ElMessage } from 'element-plus'
 export default {
   data() {
     const today = dayjs().format('YYYY-MM-DD')
-    return { activeTab: 'leads', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leadUserFilter: '', leadOkkFilter: null, holdUserFilter: '', holdBrokerFilter: '', holdStatusFilter: '', brokers: [], residenceStatuses: ['created', 'hold', 'confirmed', 'refused', 'invalid', 'breaked'], leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null, fetchTimer: null }
+    return { activeTab: 'leads', gte: today, lte: today, leadSearch: '', holdSearch: '', okkSearch: '', leadUserFilter: '', leadOkkFilter: null, holdUserFilter: '', holdBrokerFilter: '', holdStatusFilter: '', holdSyncFilter: null, brokers: [], residenceStatuses: ['created', 'hold', 'confirmed', 'refused', 'invalid', 'breaked'], leads: [], holds: [], okkLeads: [], users: [], loading: false, savingOkk: false, okkEditorVisible: false, editingOkkLead: null, holdEditorVisible: false, savingHold: false, editingHold: null, fetchTimer: null }
   },
   computed: {
     dateRange: {
@@ -107,7 +120,8 @@ export default {
     leadOkkFilter() { if (this.activeTab !== 'holds') this.queueFetch() },
     holdUserFilter() { if (this.activeTab === 'holds') this.queueFetch() },
     holdBrokerFilter() { if (this.activeTab === 'holds') this.queueFetch() },
-    holdStatusFilter() { if (this.activeTab === 'holds') this.queueFetch() }
+    holdStatusFilter() { if (this.activeTab === 'holds') this.queueFetch() },
+    holdSyncFilter() { if (this.activeTab === 'holds') this.queueFetch() }
   },
   methods: {
     queueFetch() {
@@ -128,7 +142,8 @@ export default {
             lidorub: this.activeTab === 'holds' ? this.holdUserFilter : this.leadUserFilter,
             statusOKK: this.activeTab === 'holds' ? undefined : this.leadOkkFilter,
             broker: this.activeTab === 'holds' ? this.holdBrokerFilter : undefined,
-            residenceStatus: this.activeTab === 'holds' ? this.holdStatusFilter : undefined
+            residenceStatus: this.activeTab === 'holds' ? this.holdStatusFilter : undefined,
+            afterSync: this.activeTab === 'holds' ? this.holdSyncFilter : undefined
           }
         })
         if (isLeads) this.leads = response.leads || []
@@ -145,6 +160,20 @@ export default {
       this.editingOkkLead = { _id: row._id, lidorubName: row.lidorub?.name || '', leadSalaryPrice: Number(row.leadSalaryPrice) || 0, statusOKK: Boolean(row.statusOKK), commentOKK: row.commentOKK || '', isEdited: Boolean(row.isEdited) }
       this.okkEditorVisible = true
       this.$store.dispatch('getDataList', { col: 'api/users/getList' }).then(response => { this.users = response.data || [] })
+    },
+    openHoldEditor(row) {
+      this.editingHold = { _id: row._id, offerName: row.offerName || '', lidorubName: row.lidorub?.name || row.lead?.lidorub?.name || '', broker: row.broker || '', price: Number(row.price) || 0, residenceStatus: row.residenceStatus || 'created' }
+      this.holdEditorVisible = true
+    },
+    async saveHold() {
+      this.savingHold = true
+      try {
+        await this.$store.dispatch('updateDataList', { col: `api/transfers/holds/${this.editingHold._id}`, data: this.editingHold })
+        ElMessage.success('Холд обновлён')
+        this.holdEditorVisible = false
+        await this.fetchActiveTab()
+      } catch (error) { ElMessage.error(error.response?.data?.msg || error.message) }
+      finally { this.savingHold = false }
     },
     async saveOkkLead() {
       this.savingOkk = true

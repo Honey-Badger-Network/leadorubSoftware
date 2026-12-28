@@ -9,6 +9,7 @@ const transfersModel = require('../models/transfersModel.js')
 const LeadSource = require('../models/leadSourceModel')
 const Hold = require('../models/holdModel')
 const usersModel = require('../models/usersModel')
+const { setUsersStatsToDB } = require('../crones/setUsersStats')
 const { runSourceHoldSync } = require('../crones/sourceHoldSync')
 
 const { getUserIdByName } = require('../services/usersService.js')
@@ -51,6 +52,8 @@ router.get('/api/transfers/holds', async (req, res) => {
         if (req.query.lidorub) filter.lidorub = req.query.lidorub
         if (req.query.broker) filter.broker = req.query.broker
         if (req.query.residenceStatus) filter.residenceStatus = req.query.residenceStatus
+        if (req.query.afterSync === 'true') filter.isAfterSync = true
+        if (req.query.afterSync === 'false') filter.isAfterSync = { $ne: true }
         if (search.trim()) {
             const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
             filter.$or = [{ offerName: regex }, { broker: regex }, { residenceStatus: regex }]
@@ -96,6 +99,32 @@ router.put('/api/transfers/okk-leads/:id', async (req, res) => {
         if (!updated) return res.status(404).json({ msg: 'Лид не найден' })
         res.json({ lead: updated })
     } catch (error) { res.status(500).json({ msg: error.message }) }
+})
+
+router.put('/api/transfers/holds/:id', async (req, res) => {
+    try {
+        const { offerName, lidorubName, broker, price, residenceStatus } = req.body || {}
+        const amount = Number(price)
+        if (!String(offerName || '').trim() || !String(residenceStatus || '').trim() || !Number.isFinite(amount) || amount < 0) {
+            return res.status(400).json({ msg: 'Проверьте имя офера, статус и сумму' })
+        }
+        const user = lidorubName ? await usersModel.findOne({ name: lidorubName }).select('_id').lean() : null
+        if (lidorubName && !user) return res.status(400).json({ msg: 'Лидоруб не найден' })
+        const updated = await Hold.findByIdAndUpdate(req.params.id, { $set: {
+            offerName: String(offerName).trim(),
+            broker: String(broker || '').trim(),
+            price: amount,
+            residenceStatus: String(residenceStatus).trim(),
+            ...(user ? { lidorub: user._id } : {})
+        } }, { new: true })
+        if (!updated) return res.status(404).json({ msg: 'Холд не найден' })
+        const date = dayjs(updated.startedAt).format('YYYY-MM-DD')
+        try { await setUsersStatsToDB(date, date) }
+        catch (error) { console.error(`Не удалось пересчитать зарплатную после изменения холда: ${error.message}`) }
+        res.json({ hold: updated })
+    } catch (error) {
+        res.status(error.code === 11000 ? 409 : 500).json({ msg: error.code === 11000 ? 'Холд с такой связкой уже существует' : error.message })
+    }
 })
 
 router.post('/api/transfers/create', async (req, res) => {
