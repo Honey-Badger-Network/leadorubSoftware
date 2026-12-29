@@ -62,14 +62,13 @@ const router = createRouter({
     {
       path: '/calls-projects',
       name: 'callsProjects',
-      component: () => import('../views/CallsProjectsView.vue'),
+      component: () => import('../views/CallsProjectsPage.vue'),
       meta: { requiresAuth: true, onlyAdmin: true }
     },
     {
       path: '/calls-projects-settings',
       name: 'callsProjectsSettings',
-      component: () => import('../views/CallsProjectsSettingsView.vue'),
-      meta: { requiresAuth: true, onlyAdmin: true }
+      redirect: to => ({ name: 'callsProjects', query: { ...to.query, tab: 'settings' }, hash: to.hash })
     },
     {
       path: '/tokens',

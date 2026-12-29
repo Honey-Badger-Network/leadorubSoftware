@@ -1,34 +1,52 @@
 <template>
-  <PageHeader eyebrow="Скорозвон" title="Проекты для синхронизации" description="Сохранённые проекты используются кроном для обновления лидов." />
-  <el-card shadow="never" v-loading="loading">
-    <el-form inline @submit.prevent="save">
-      <el-form-item label="Проект">
-        <el-select v-model="selectedProjectId" filterable clearable placeholder="Выберите проект" style="width: min(560px, 100%)">
-          <el-option v-for="project in availableProjects" :key="project.id" :label="project.label" :value="project.id">
-            <span>{{ project.label }}</span><el-text type="info" style="margin-left: 8px">ID: {{ project.id }}</el-text>
-          </el-option>
-        </el-select>
-      </el-form-item>
-      <el-form-item><el-button type="primary" :loading="saving" native-type="submit">Сохранить</el-button></el-form-item>
+  <section class="projects-panel" v-loading="loading">
+    <el-form class="project-add-form" @submit.prevent="save">
+      <el-select v-model="selectedProjectId" class="project-field project-add-select" filterable clearable aria-label="Выберите проект" placeholder="Выберите проект">
+        <el-option v-for="project in availableProjects" :key="project.id" :label="project.label" :value="project.id">
+          <span>{{ project.label }}</span>
+          <span class="project-option-id">ID: {{ project.id }}</span>
+        </el-option>
+      </el-select>
+      <el-button class="project-button project-button--main" :loading="saving" native-type="submit">Добавить проект</el-button>
     </el-form>
-    <el-alert v-if="message" :title="message" :type="messageType" :closable="false" show-icon style="margin-bottom: 16px" />
-    <el-table :data="savedProjects" border stripe empty-text="Сохранённых проектов нет">
-      <el-table-column prop="name" label="Название проекта" min-width="220" />
-      <el-table-column prop="projectId" label="ID проекта" min-width="160" />
-      <el-table-column prop="state" label="Состояние" min-width="160" />
-      <el-table-column label="Действия" width="130" fixed="right">
-        <template #default="{ row }"><el-button type="danger" link @click="remove(row)">Удалить</el-button></template>
+    <el-alert v-if="message" class="project-settings-message" :title="message" :type="messageType" :closable="false" show-icon />
+    <el-table class="project-table" :data="savedProjects" empty-text="Сохранённых проектов нет">
+      <el-table-column prop="name" label="Название проекта" min-width="220" class-name="project-name">
+        <template #default="{ row }">
+          <span v-if="row.name">{{ row.name }}</span>
+          <span v-else class="project-placeholder">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="projectId" label="ID проекта" min-width="145" class-name="project-id">
+        <template #default="{ row }">
+          <span v-if="row.projectId">{{ row.projectId }}</span>
+          <span v-else class="project-placeholder">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="Состояние" min-width="125">
+        <template #default="{ row }">
+          <el-tag v-if="row.state === 'active'" type="success" effect="light">Активен</el-tag>
+          <span v-else-if="row.state">{{ row.state }}</span>
+          <span v-else class="project-placeholder">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="Действия" width="98" align="right" fixed="right">
+        <template #default="{ row }">
+          <el-button class="project-button project-delete-button" :aria-label="'Удалить проект ' + row.name" title="Удалить проект" @click="remove(row)">
+            <el-icon><Delete /></el-icon>
+          </el-button>
+        </template>
       </el-table-column>
     </el-table>
-  </el-card>
+  </section>
 </template>
 
 <script>
-import PageHeader from '../components/PageHeader.vue'
+import { Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'CallsProjectsSettingsView',
-  components: { PageHeader },
+  components: { Delete },
   data() {
     return { availableProjects: [], savedProjects: [], selectedProjectId: '', loading: false, saving: false, message: '', messageType: 'success' }
   },
@@ -79,3 +97,12 @@ export default {
   mounted() { this.load() }
 }
 </script>
+
+<style scoped>
+.project-add-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.project-add-select { width: 320px; max-width: 100%; }
+.project-option-id { margin-left: 8px; color: var(--el-text-color-secondary); }
+.project-settings-message { margin-bottom: 12px; }
+.project-table :deep(.project-name) { font-weight: 600; }
+.project-table :deep(.project-id) { font-family: monospace; color: var(--el-text-color-secondary); }
+</style>

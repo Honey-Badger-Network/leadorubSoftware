@@ -1,155 +1,182 @@
 <template>
-  <PageHeader
-    eyebrow="Скорозвон"
-    title="Лиды проектов"
-    description="Новые лиды проектов, сохранённые без повторов по дате и телефону."
-  />
-
-  <el-card shadow="never">
-    <el-form inline @submit.prevent="reload">
-      <el-form-item label="Фильтровать по">
-        <el-select v-model="dateFilterType" style="min-width: 210px" @change="reload">
-          <el-option label="Дате лида" value="date" />
-          <el-option label="Дате выгрузки" value="exportDate" />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="dateFilterType === 'exportDate' ? 'Период выгрузки' : 'Период лидов'">
-        <el-date-picker
-          v-model="range"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          format="DD.MM.YYYY"
-          start-placeholder="С даты"
-          end-placeholder="По дату"
-          :clearable="false"
-        />
-      </el-form-item>
-      <el-form-item label="Результаты звонков">
-        <el-select
-          v-model="selectedStatuses"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          clearable
-          filterable
-          placeholder="Все результаты"
-          style="min-width: 260px"
-        >
-          <el-option
-            v-for="status in statusOptions"
-            :key="status"
-            :label="statusLabel(status)"
-            :value="status"
+  <section class="projects-panel">
+    <el-form label-position="top" class="projects-filters" @submit.prevent="reload">
+      <div class="projects-filter-grid">
+        <el-form-item label="Фильтровать по">
+          <el-select v-model="dateFilterType" class="project-field" placeholder="По дате лида" @change="reload">
+            <el-option label="По дате лида" value="date" />
+            <el-option label="По дате выгрузки" value="exportDate" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="dateFilterType === 'exportDate' ? 'Период выгрузки' : 'Период лидов'">
+          <el-date-picker
+            v-model="range"
+            class="project-field"
+            type="daterange"
+            value-format="YYYY-MM-DD"
+            format="DD.MM.YYYY"
+            start-placeholder="С даты"
+            end-placeholder="По дату"
+            :clearable="false"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="Проекты">
-        <el-select
-          v-model="selectedProjectNames"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          clearable
-          filterable
-          placeholder="Все проекты"
-          style="min-width: 240px"
-        >
-          <el-option
-            v-for="projectName in projectNameOptions"
-            :key="projectName"
-            :label="projectName"
-            :value="projectName"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :loading="loading" native-type="submit">Показать</el-button>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="success" :loading="exporting" @click="exportToExcel">
-          Выгрузить в Excel
-        </el-button>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="warning" @click="exportDialog = true">Загрузить TXT-выгрузку</el-button>
-      </el-form-item>
+        </el-form-item>
+        <el-form-item label="Результаты звонков">
+          <el-select
+            v-model="selectedStatuses"
+            class="project-field"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            :max-collapse-tags="1"
+            clearable
+            filterable
+            placeholder="Все результаты"
+          >
+            <el-option
+              v-for="status in statusOptions"
+              :key="status"
+              :label="statusLabel(status)"
+              :value="status"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="Проекты">
+          <el-select
+            v-model="selectedProjectNames"
+            class="project-field"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            :max-collapse-tags="1"
+            clearable
+            filterable
+            placeholder="Все проекты"
+          >
+            <el-option
+              v-for="projectName in projectNameOptions"
+              :key="projectName"
+              :label="projectName"
+              :value="projectName"
+            />
+          </el-select>
+        </el-form-item>
+      </div>
+      <div class="projects-filter-actions">
+        <el-button class="project-button project-button--main" :loading="loading" native-type="submit">Показать</el-button>
+        <div class="projects-file-actions">
+          <el-button class="project-button" :icon="Upload" @click="exportDialog = true">Загрузить TXT-выгрузку</el-button>
+          <el-button class="project-button" :icon="Download" :loading="exporting" @click="exportToExcel">Выгрузить в Excel</el-button>
+        </div>
+      </div>
     </el-form>
 
-    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
-    <el-alert v-if="exportMessage" :title="exportMessage" :type="exportMessageType" :closable="false" show-icon />
+    <el-alert v-if="error" class="projects-message" :title="error" type="error" :closable="false" show-icon />
+    <el-alert v-if="exportMessage" class="projects-message" :title="exportMessage" :type="exportMessageType" :closable="false" show-icon />
 
     <el-table
+      class="project-table"
       v-loading="loading"
-      :data="rows"
-      border
-      stripe
-      empty-text="За выбранный период лидов нет"
+      :data="tableRows"
     >
-      <el-table-column prop="exportDate" label="Дата выгрузки" min-width="145">
-        <template #default="{ row }">{{ row.exportDate || '---' }}</template>
-      </el-table-column>
-      <el-table-column prop="date" label="Дата лида" min-width="125" />
-      <el-table-column prop="phone" label="Телефон" min-width="145" />
-      <el-table-column prop="region" label="Регион" min-width="150" />
-      <el-table-column prop="clientName" label="Клиент" min-width="180" />
-      <el-table-column prop="clientAge" label="Возраст" min-width="100" />
-      <el-table-column label="Аудио" min-width="150">
+      <template #empty>
+        <div class="projects-empty">
+          <el-icon aria-hidden="true"><Document /></el-icon>
+          <span>За выбранный период лидов нет</span>
+        </div>
+      </template>
+      <el-table-column label="Дата" width="130" class-name="project-numeric">
         <template #default="{ row }">
-          <el-space v-if="row.audioArray?.length" wrap>
-            <el-button
-              v-for="(audio, index) in row.audioArray"
-              :key="audio"
-              circle
-              plain
-              type="primary"
-              size="small"
-              @click="openAudio(audio, index)"
-            >
-              {{ index + 1 }}
-            </el-button>
-          </el-space>
-          <el-text v-else type="info">Нет аудио</el-text>
+          <div class="project-cell-lines">
+            <span v-if="row.date">{{ row.date }}</span>
+            <span v-else class="project-placeholder">—</span>
+            <small v-if="row.exportDate" class="project-cell-secondary" title="Дата выгрузки">{{ row.exportDate }}</small>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="Проект" min-width="180">
+      <el-table-column label="Контакт" min-width="190">
+        <template #default="{ row }">
+          <div class="project-cell-lines">
+            <strong v-if="row.phone" class="project-phone">{{ row.phone }}</strong>
+            <span v-else class="project-placeholder">—</span>
+            <small v-if="row.contactDetails" class="project-cell-secondary project-cell-ellipsis" :title="row.contactDetails">
+              {{ row.contactDetails }}
+            </small>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column prop="region" label="Регион" min-width="180" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span v-if="row.region">{{ row.region }}</span>
+          <span v-else class="project-placeholder">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="Аудио" width="100" align="center">
+        <template #default="{ row }">
+          <el-button
+            v-if="row.audioArray?.length"
+            class="project-button project-audio-button"
+            :icon="Headset"
+            :aria-label="'Открыть аудиозаписи (' + row.audioArray.length + ')'"
+            @click="openAudio(row.audioArray)"
+          >
+            {{ row.audioArray.length }}
+          </el-button>
+          <span v-else class="project-placeholder">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="Проект" min-width="120">
         <template #default="{ row }">
           <el-space v-if="row.projectName?.length" wrap>
-            <el-tag v-for="projectName in row.projectName" :key="projectName" type="primary" size="small">
+            <el-tag v-for="projectName in row.projectName" :key="projectName" type="info" size="small">
               {{ projectName }}
             </el-tag>
           </el-space>
-          <el-text v-else type="info">Не указан</el-text>
+          <span v-else class="project-placeholder">—</span>
         </template>
       </el-table-column>
-      <el-table-column label="Лидоруб" min-width="170">
+      <el-table-column label="Лидоруб" min-width="120">
         <template #default="{ row }">
           <el-space v-if="row.leadorub?.length" wrap>
-            <el-tag v-for="leadorub in row.leadorub" :key="leadorub" type="success" size="small">
+            <el-tag v-for="leadorub in row.leadorub" :key="leadorub" type="info" size="small">
               {{ leadorub }}
             </el-tag>
           </el-space>
-          <el-text v-else type="info">Не указан</el-text>
+          <span v-else class="project-placeholder">—</span>
         </template>
       </el-table-column>
-      <el-table-column label="Статусы лида" min-width="190">
+      <el-table-column label="Статусы лида" :min-width="statusColumnWidth">
         <template #default="{ row }">
-          <el-space v-if="row.leadStatuses?.length" wrap>
+          <div v-if="row.leadStatuses?.length" class="project-status-list">
             <el-tag
-              v-for="(status, index) in row.leadStatuses"
+              v-for="(status, index) in row.leadStatuses.slice(0, 2)"
               :key="`${status}-${index}`"
               :type="getTagTypeByStatus(status)"
+              class="project-status-tag"
               size="small"
             >
               {{ statusLabel(status) }}
             </el-tag>
-          </el-space>
-          <el-tag v-else type="info">Нет статусов</el-tag>
+            <el-tooltip v-if="row.leadStatuses.length > 2" placement="top" :trigger="['hover', 'focus']">
+              <template #content>
+                <ul class="project-status-tooltip">
+                  <li v-for="(status, index) in row.leadStatuses" :key="`${status}-${index}`">{{ statusLabel(status) }}</li>
+                </ul>
+              </template>
+              <el-tag class="project-status-tag" type="info" size="small" tabindex="0" aria-label="Все статусы лида">
+                +{{ row.leadStatuses.length - 2 }}
+              </el-tag>
+            </el-tooltip>
+          </div>
+          <span v-else class="project-placeholder">—</span>
         </template>
       </el-table-column>
     </el-table>
 
     <el-dialog v-model="audioDialog" title="Прослушивание записи" width="min(560px, 94vw)" destroy-on-close>
-      <audio v-if="currentAudioUrl" :src="currentAudioUrl" controls autoplay style="width: 100%" />
+      <el-select v-if="audioUrls.length > 1" v-model="currentAudioUrl" class="project-field project-audio-select" aria-label="Выберите запись">
+        <el-option v-for="(url, index) in audioUrls" :key="index" :label="'Запись ' + (index + 1)" :value="url" />
+      </el-select>
+      <audio v-if="audioDialog && currentAudioUrl" :src="currentAudioUrl" controls autoplay class="project-audio-player" />
     </el-dialog>
 
     <el-dialog v-model="exportDialog" title="Дата выгрузки из TXT" width="min(520px, 94vw)" destroy-on-close>
@@ -157,6 +184,7 @@
         <el-form-item label="Дата выгрузки">
           <el-date-picker
             v-model="selectedExportDate"
+            class="project-field"
             type="date"
             value-format="YYYY-MM-DD"
             format="DD.MM.YYYY"
@@ -172,7 +200,7 @@
             :on-change="onExportFileChange"
             :on-remove="clearExportFile"
           >
-            <el-button type="primary">Выбрать TXT-файл</el-button>
+            <el-button class="project-button" :icon="Upload">Выбрать TXT-файл</el-button>
             <template #tip>
               <div class="el-upload__tip">Один номер телефона в строке</div>
             </template>
@@ -180,13 +208,16 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="exportDialog = false">Отмена</el-button>
-        <el-button type="primary" :loading="exportingDate" @click="submitExportDate">Сохранить дату</el-button>
+        <div class="projects-dialog-actions">
+          <el-button class="project-button" @click="exportDialog = false">Отмена</el-button>
+          <el-button class="project-button project-button--main" :loading="exportingDate" @click="submitExportDate">Сохранить дату</el-button>
+        </div>
       </template>
     </el-dialog>
 
 
     <el-pagination
+      class="projects-pagination"
       v-model:current-page="page"
       v-model:page-size="pageSize"
       :page-sizes="[5, 10, 25, 50, 100, 500]"
@@ -195,13 +226,13 @@
       @current-change="load"
       @size-change="changePageSize"
     />
-  </el-card>
+  </section>
 </template>
 
 <script>
 import { leadStatusLabel as statusLabel } from '@/utils/leadStatuses'
 import dayjs from 'dayjs'
-import PageHeader from '../components/PageHeader.vue'
+import { Document, Download, Headset, Upload } from '@element-plus/icons-vue'
 
 const defaultStatusOptions = [
   'Автоответчик',
@@ -216,9 +247,23 @@ const defaultStatusOptions = [
   'Отклонен (системный)'
 ]
 
+const emptyValues = new Set(['—', '---', 'фио не указано', 'не указан', 'нет аудио', 'нет статусов'])
+
+function displayValue(value) {
+  const text = String(value ?? '').trim()
+  return emptyValues.has(text.toLowerCase()) ? '' : text
+}
+
+function displayDate(value) {
+  if (!displayValue(value)) return ''
+  const date = dayjs(value)
+  return date.isValid() ? date.format('DD.MM.YYYY') : ''
+}
+
 export default {
   name: 'CallsProjectsView',
-  components: { PageHeader },
+  components: { Document },
+  setup: () => ({ Download, Headset, Upload }),
   data() {
     return {
       range: [
@@ -244,8 +289,36 @@ export default {
       exportMessage: '',
       exportMessageType: 'success',
       audioDialog: false,
+      audioUrls: [],
       currentAudioUrl: '',
       requestId: 0
+    }
+  },
+  computed: {
+    tableRows() {
+      return this.rows.map(row => ({
+        ...row,
+        date: displayDate(row.date),
+        exportDate: displayDate(row.exportDate),
+        phone: displayValue(row.phone),
+        region: displayValue(row.region),
+        contactDetails: [displayValue(row.clientName), displayValue(row.clientAge || '')].filter(Boolean).join(', '),
+        projectName: (row.projectName || []).map(displayValue).filter(Boolean),
+        leadorub: (row.leadorub || []).map(displayValue).filter(Boolean),
+        leadStatuses: (row.leadStatuses || []).map(displayValue).filter(Boolean),
+        audioArray: (row.audioArray || []).map(displayValue).filter(Boolean)
+      }))
+    },
+    statusColumnWidth() {
+      const tags = this.tableRows.flatMap(row => row.leadStatuses.slice(0, 2))
+      if (!tags.length) return 190
+
+      const ctx = document.createElement('canvas').getContext('2d')
+      if (!ctx) return 190
+      ctx.font = `12px ${getComputedStyle(this.$el).fontFamily}`
+      return tags.reduce((width, status) => {
+        return Math.max(width, Math.ceil(ctx.measureText(statusLabel(status)).width) + 40)
+      }, 190)
     }
   },
   methods: {
@@ -313,8 +386,9 @@ export default {
         case 'Отклонен (системный)': return 'danger'
       }
     },
-    openAudio(url) {
-      this.currentAudioUrl = url
+    openAudio(urls) {
+      this.audioUrls = urls
+      this.currentAudioUrl = urls[0]
       this.audioDialog = true
     },
     async loadStatusOptions() {
@@ -450,3 +524,75 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.projects-filters { margin-bottom: 16px; }
+.projects-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.projects-filter-grid :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
+.projects-filter-grid :deep(.el-form-item__label) {
+  margin-bottom: 4px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.projects-filter-grid :deep(.project-field) { width: 100%; }
+
+.projects-filter-actions, .projects-file-actions, .projects-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.projects-filter-actions { justify-content: space-between; margin-top: 12px; }
+.projects-dialog-actions { justify-content: flex-end; }
+.projects-message { margin-bottom: 12px; }
+.projects-file-actions :deep(.project-button),
+.project-table :deep(.project-audio-button) { gap: 6px; }
+.projects-file-actions :deep(.el-icon + span),
+.project-table :deep(.project-audio-button .el-icon + span) { margin-left: 0; }
+.project-audio-button { padding-inline: 9px; }
+.project-audio-select { width: 100%; margin-bottom: 12px; }
+.project-audio-player { display: block; width: 100%; }
+.project-cell-lines { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.3; }
+.project-phone { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.project-cell-secondary { color: var(--el-text-color-secondary); font-size: 12px; }
+.project-cell-ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.project-status-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.project-status-tag { flex: 0 0 auto; white-space: nowrap; font-size: 12px; font-weight: 400; }
+.project-status-tooltip { max-width: min(320px, 80vw); margin: 0; padding-left: 16px; }
+.projects-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 8px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
+}
+.projects-empty .el-icon { font-size: 24px; }
+
+.projects-pagination {
+  flex-wrap: wrap;
+  gap: 6px;
+  --el-pagination-button-height: 38px;
+  --el-pagination-hover-color: var(--el-text-color-primary);
+}
+.projects-pagination :deep(.el-pagination__sizes .el-select) { width: 115px; }
+.projects-pagination :deep(.el-pagination__sizes .el-select__wrapper) {
+  min-height: 38px;
+  padding-inline: 7px;
+  gap: 4px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.projects-pagination :deep(.el-pagination__jump .el-input__wrapper),
+.projects-pagination :deep(:is(.btn-prev, .btn-next, .el-pager li)) { border-radius: 8px; }
+
+@media (width < 992px) {
+  .projects-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
