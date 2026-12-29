@@ -8,7 +8,7 @@ function setBasesStatsCrone() {
     if (task) return task
     const update = async () => {
         if (analytics.getState().running) return
-        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date('2026-12-23'))
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date())
         const yesterday = dayjs(today).subtract(1, 'day').format('YYYY-MM-DD')
         try {
             const results = await analytics.sync(yesterday, today)

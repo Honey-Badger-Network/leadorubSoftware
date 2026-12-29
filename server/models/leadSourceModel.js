@@ -18,5 +18,6 @@ const leadSourceSchema = new Schema({
 }, { timestamps: true })
 
 leadSourceSchema.index({ phone: 1, date: 1 }, { unique: true })
+leadSourceSchema.index({ date: 1, lidorub: 1 })
 
 module.exports = model('leadSourceModel', leadSourceSchema)

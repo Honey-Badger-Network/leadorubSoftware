@@ -1,6 +1,6 @@
 const { aggregateBases, isValidPeriod } = require('./baseStatsService')
 
-function createBaseStatsSync({ model, leadsModel, fetchCalls, now = () => new Date() }) {
+function createBaseStatsSync({ model, leadsModel, loadLeads = date => leadsModel.find({ date }).lean(), fetchCalls, now = () => new Date() }) {
     let running = false
     let currentDate = null
     async function sync(gte, lte = gte) {
@@ -19,7 +19,7 @@ function createBaseStatsSync({ model, leadsModel, fetchCalls, now = () => new Da
                 currentDate = key
                 try {
                     const [previous, leads] = await Promise.all([
-                        model.findOne({ date: key }).lean(), leadsModel.find({ date: key }).lean()
+                        model.findOne({ date: key }).lean(), loadLeads(key)
                     ])
                     // Persist CRM data before the potentially slow history requests.
                     await model.updateOne({ date: key }, { $set: {
@@ -30,7 +30,7 @@ function createBaseStatsSync({ model, leadsModel, fetchCalls, now = () => new Da
                     try {
                         const source = await fetchCalls(key, key)
                         values = {
-                        bases: aggregateBases(source.calls, leads),
+                            bases: aggregateBases(source.calls, leads),
                             status: source.unresolvedCalls ? 'partial' : 'success',
                             unresolvedCalls: source.unresolvedCalls, warnings: source.warnings,
                             lastError: '', callsFetchedAt: now(), lastAttemptAt: now()

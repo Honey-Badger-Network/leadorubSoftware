@@ -22,7 +22,7 @@
       <section class="overview" v-loading="isLoading">
         <article><span>Целевые по ОКК</span><strong>{{ number(totals.countTargets) }}</strong><small>из {{ number(totals.countLeads) }} лидов</small></article>
         <article><span>Лиды с холдом</span><strong>{{ number(totals.holdLeads) }}</strong><small>{{ number(totals.countHolds) }} холдов всего</small></article>
-        <article><span>Сумма холдов</span><strong>{{ money(totals.holdAmount) }}</strong><small>по данным лидов</small></article>
+        <article><span>Сумма холдов</span><strong>{{ money(totals.holdAmount) }}</strong><small>по лидам выбранного периода</small></article>
         <article><span>Расходы на звонки</span><strong>{{ money(totals.totalCost) }}</strong><small>{{ number(totals.countCalls) }} вызовов</small></article>
       </section>
 
