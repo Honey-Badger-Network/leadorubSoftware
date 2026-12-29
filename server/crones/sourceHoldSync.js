@@ -73,18 +73,19 @@ async function upsertLeadSource(source, rankName) {
         leadProject: source.leadProject || existing?.leadProject || '',
         isEdited: existing?.isEdited || false
     }
+    const { statusOKK, commentOKK, ...update } = data
     if (existing) {
         return LeadSource.findOneAndUpdate(
             { _id: existing._id, isEdited: { $ne: true } },
-            { $set: data },
+            { $set: update },
             { new: true }
         )
     }
 
     try {
         return await LeadSource.findOneAndUpdate(
-            { phone, date: source.date },
-            { $set: data },
+            { phone, date: source.date, isEdited: { $ne: true } },
+            { $set: update, $setOnInsert: { statusOKK, commentOKK } },
             { upsert: true, new: true, setDefaultsOnInsert: true }
         )
     } catch (error) {
@@ -93,7 +94,7 @@ async function upsertLeadSource(source, rankName) {
         if (!racedLead || racedLead.isEdited === true) return racedLead
         return LeadSource.findOneAndUpdate(
             { _id: racedLead._id, isEdited: { $ne: true } },
-            { $set: data },
+            { $set: update },
             { new: true }
         )
     }
