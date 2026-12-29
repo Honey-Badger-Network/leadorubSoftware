@@ -195,7 +195,7 @@ async function updateHolds(gte, lte) {
     return { updated: saved }
 }
 
-async function runSourceHoldSync(date = new Date('2026-12-25')) {
+async function runSourceHoldSync(date = new Date()) {
     if (running) return { skipped: 'already-running' }
     running = true
     try {

@@ -8,7 +8,23 @@
 2) docker build -t <login/imageName> .
 3) docker push <login/imageName>
 4) на сервере спулить имадж docker pull
-5) на сервере запустить контенйер docker run -d -p 3000:3000 (порт бэкенда фронт не нужон) --name <containerName> <imageName>
+5) на сервере запустить контейнер с файлом окружения: `docker run -d --env-file /путь/к/server/.env -p 3000:3000 --name <containerName> <imageName>`
+
+## Настройки сервера через .env
+
+Создайте `server/.env` по шаблону `server/.env.example`, если файла ещё нет.
+Перед запуском контейнера укажите в файле действующие настройки MongoDB и
+интеграций. Файл передаётся при запуске и исключён из Git и сборки Docker-образа.
+
+Если ключа у бота ещё нет, сгенерируйте его командой `openssl rand -hex 32`.
+Запишите результат в строку `LEADS_BOT_API_KEY=...` в `server/.env`
+и задайте то же значение в окружении бота.
+
+Локальный запуск Node.js из каталога `server` загружает `server/.env` через
+`dotenv`. Compose загружает файл через `env_file`. После первого добавления
+или изменения ключа пересоздайте контейнер командой
+`docker compose up -d --force-recreate app`. При использовании `docker run`
+пересоздайте контейнер с флагом `--env-file`, как в инструкции выше.
 
 ## Доступ к API
 

@@ -67,21 +67,30 @@
         updateActions: [
           { index: '01', value: 'updateSalary', title: 'Обновить зарплатную', description: 'Пересчитать показатели и выплаты' },
           { index: '02', value: 'updateLeads', title: 'Обновить лиды', description: 'Синхронизировать данные по лидам', disabled: true },
-          { index: '03', value: 'updateBonuses', title: 'Обновить бонусы', description: 'Актуализировать начисленные бонусы' }
-          ,{ index: '04', value: 'updateTransfers', title: 'Обновить переводы', description: 'Загрузить лиды и холды из интеграций' }
+          { index: '03', value: 'updateBonuses', title: 'Обновить бонусы', description: 'Актуализировать начисленные бонусы' },
+          { index: '04', value: 'updateTransfers', title: 'Обновить переводы', description: 'Загрузить лиды и холды из интеграций' },
+          { index: '05', value: 'reconcileHolds', title: 'Запустить сверку', description: 'Сверить холды за 7 дней до выбранной даты' }
         ]
       }
     },
     methods: {
       async startUpdateUsersStats(mode) {
         if (this.isLoading) return
+        if (!this.gte) {
+          ElMessage.warning('Выберите дату')
+          return
+        }
         try {
 
           this.isLoading = true
 
-          const response = mode === 'updateTransfers'
+          const endpoint = {
+            updateTransfers: 'api/transfers/sync',
+            reconcileHolds: 'api/transfers/reconcile'
+          }[mode]
+          const response = endpoint
             ? await this.$store.dispatch('createDataList', {
-                col: 'api/transfers/sync',
+                col: endpoint,
                 data: { date: this.gte }
               })
             : await this.$store.dispatch('getDataList', {
@@ -90,16 +99,15 @@
               })
 
           ElMessage({
-            // message: `Статистика юзеров обновилась за ${dayjs(this.gte).format('YYYY-MM-DD')}`,
             message: response.msg,
-            type: 'success',
+            type: response.result?.pendingDates?.length ? 'warning' : 'success',
           });
 
         } catch (e) {
           console.log(e.message)
 
           ElMessage({
-            message: `error !!! ${e.message}`,
+            message: e.response?.data?.msg || e.message,
             type: 'error',
           });
         } finally {

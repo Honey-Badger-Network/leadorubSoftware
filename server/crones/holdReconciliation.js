@@ -8,13 +8,14 @@ const { setUsersStatsToDB } = require('./setUsersStats')
 const timezone = 'Europe/Moscow'
 const holdPriceStatuses = new Set(['hold', 'confirmed', 'refused'])
 const pendingSalaryDates = new Set()
+const moscowDate = new Intl.DateTimeFormat('en-CA', { timeZone: timezone })
+let running = false
 
 function normalizedPhone(value) {
     return String(value || '').replace(/\D/g, '')
 }
 
-async function reconcilePreviousDayHolds(today) {
-    const previousDate = dayjs(today).subtract(7, 'day').format('YYYY-MM-DD')
+async function reconcilePreviousDayHolds(previousDate, today) {
     const oldLeads = await LeadSource.find({ date: previousDate }).select('_id phone lidorub').lean()
     if (!oldLeads.length) return 0
 
@@ -70,35 +71,50 @@ async function reconcilePreviousDayHolds(today) {
     return created
 }
 
-async function runHoldReconciliation() {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date())
-
-    try {
-        const holdsAddedByReconciliation = await reconcilePreviousDayHolds(today)
-        console.log('Сверка холдов завершена:', { date: today, holdsAddedByReconciliation })
-    } finally {
-        const updatedDates = []
-        for (const date of [...pendingSalaryDates].sort()) {
-            try {
-                await setUsersStatsToDB(date, date)
-                pendingSalaryDates.delete(date)
-                updatedDates.push(date)
-            } catch (error) {
-                console.error(`Не удалось пересчитать зарплатную статистику за ${date}:`, error.message)
-            }
+async function updatePendingSalary() {
+    const updatedDates = []
+    for (const date of [...pendingSalaryDates].sort()) {
+        try {
+            await setUsersStatsToDB(date, date)
+            pendingSalaryDates.delete(date)
+            updatedDates.push(date)
+        } catch (error) {
+            console.error(`Не удалось пересчитать зарплатную статистику за ${date}:`, error.message)
         }
-        if (updatedDates.length) console.log('Зарплатная статистика после сверки обновлена:', updatedDates)
+    }
+    if (updatedDates.length) console.log('Зарплатная статистика после сверки обновлена:', updatedDates)
+    return { updatedDates, pendingDates: [...pendingSalaryDates].sort() }
+}
+
+async function runHoldReconciliation(date = moscowDate.format(new Date())) {
+    if (running) return { skipped: 'already-running' }
+
+    const previousDate = dayjs(date).subtract(7, 'day').format('YYYY-MM-DD')
+    running = true
+    try {
+        let holdsAddedByReconciliation
+        let salary
+        try {
+            holdsAddedByReconciliation = await reconcilePreviousDayHolds(previousDate, date)
+            console.log('Сверка холдов завершена:', { date, holdsAddedByReconciliation })
+        } finally {
+            salary = await updatePendingSalary()
+        }
+        return { date, previousDate, holdsAddedByReconciliation, ...salary }
+    } finally {
+        running = false
     }
 }
 
 function setHoldReconciliationCron() {
     cron.schedule('0 21 * * *', async () => {
         try {
-            await runHoldReconciliation()
+            const result = await runHoldReconciliation()
+            if (result.skipped) console.log('Сверка холдов уже запущена')
         } catch (error) {
             console.error('Ошибка сверки холдов:', error.message)
         }
     }, { timezone, noOverlap: true })
 }
 
-module.exports = { setHoldReconciliationCron }
+module.exports = { setHoldReconciliationCron, runHoldReconciliation }

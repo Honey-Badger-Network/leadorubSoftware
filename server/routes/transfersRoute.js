@@ -11,14 +11,19 @@ const Hold = require('../models/holdModel')
 const usersModel = require('../models/usersModel')
 const { setUsersStatsToDB } = require('../crones/setUsersStats')
 const { runSourceHoldSync } = require('../crones/sourceHoldSync')
+const { runHoldReconciliation } = require('../crones/holdReconciliation')
 
 const { getUserIdByName } = require('../services/usersService.js')
 
 const router = Router()
 
+function isValidTransferDate(date) {
+    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && dayjs(date).format('YYYY-MM-DD') === date
+}
+
 router.post('/api/transfers/sync', async (req, res) => {
-    const date = String(req.body?.date || '')
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !dayjs(date).isValid() || dayjs(date).format('YYYY-MM-DD') !== date) {
+    const date = req.body?.date
+    if (!isValidTransferDate(date)) {
         return res.status(400).json({ msg: 'Укажите дату в формате YYYY-MM-DD' })
     }
     try {
@@ -26,6 +31,27 @@ router.post('/api/transfers/sync', async (req, res) => {
         res.json({ msg: `Крон лидов и холдов выполнен за ${date}`, result })
     } catch (error) {
         res.status(500).json({ msg: error.message })
+    }
+})
+
+router.post('/api/transfers/reconcile', async (req, res) => {
+    const date = req.body?.date
+    if (!isValidTransferDate(date)) {
+        return res.status(400).json({ msg: 'Укажите дату в формате YYYY-MM-DD' })
+    }
+
+    try {
+        const result = await runHoldReconciliation(date)
+        if (result.skipped) return res.status(409).json({ msg: 'Сверка уже выполняется' })
+
+        const { holdsAddedByReconciliation, updatedDates, pendingDates } = result
+        const message = [`Сверка за ${date} завершена. Добавлено холдов MS: ${holdsAddedByReconciliation}.`]
+        if (updatedDates.length) message.push(`Зарплатная пересчитана за ${updatedDates.join(', ')}.`)
+        if (pendingDates.length) message.push(`Пересчёт не завершён за ${pendingDates.join(', ')}.`)
+        return res.json({ msg: message.join(' '), result })
+    } catch (error) {
+        console.error('Ошибка ручной сверки холдов:', error.message)
+        return res.status(500).json({ msg: 'Не удалось завершить сверку холдов' })
     }
 })
 

@@ -15,16 +15,16 @@
         <el-select v-if="activeTab !== 'holds'" v-model="leadUserFilter" clearable filterable placeholder="Все лидорубы"><el-option v-for="user in users" :key="user._id" :label="user.name" :value="user._id" /></el-select>
         <el-select v-model="leadOkkFilter" clearable placeholder="Любой статус ОКК"><el-option label="Целевой" :value="true" /><el-option label="Нецелевой" :value="false" /></el-select>
       </div>
-          <el-table v-loading="loading" :data="leads" row-key="_id" class="transfers-table leads-with-details" @row-click="openLeadHolds">
-            <el-table-column prop="date" label="Дата" width="125" />
-            <el-table-column prop="time" label="Время" width="115" />
-            <el-table-column label="Телефон" min-width="160">
+          <el-table v-loading="loading" :data="leads" row-key="_id" class="transfers-table">
+            <el-table-column label="Дата и время" width="130">
               <template #default="{ row }">
-                <el-button link type="primary" :aria-label="'Холды лида ' + row.phone" @click.stop="openLeadHolds(row)">
-                  {{ row.phone }}
-                </el-button>
+                <div class="lead-date-time">
+                  <span>{{ row.date || '—' }}</span>
+                  <small v-if="row.time">{{ row.time }}</small>
+                </div>
               </template>
             </el-table-column>
+            <el-table-column prop="phone" label="Телефон" min-width="160" />
             <el-table-column prop="platformName" label="Платформа" width="130" />
             <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || 'Не найден' }}</template></el-table-column>
             <el-table-column label="Статус ОКК" width="140">
@@ -35,11 +35,22 @@
                 <span v-else>—</span>
               </template>
             </el-table-column>
+            <el-table-column label="Изменён" width="100" align="center">
+              <template #default="{ row }">
+                <el-icon v-if="row.isEdited" class="edited-icon edited-icon--yes" role="img" aria-label="Изменён" title="Изменён"><Check /></el-icon>
+                <el-icon v-else class="edited-icon edited-icon--no" role="img" aria-label="Не изменён" title="Не изменён"><Close /></el-icon>
+              </template>
+            </el-table-column>
             <el-table-column prop="leadProject" label="Проект" min-width="180" />
             <el-table-column label="Уникальность" width="135"><template #default="{ row }"><el-tag :type="row.isUnique ? 'success' : 'warning'">{{ row.isUnique ? 'Уникальный' : 'Повтор' }}</el-tag></template></el-table-column>
             <el-table-column label="Состояние уникальности" prop="uniqueState" min-width="190" />
             <el-table-column label="Последний звонок" min-width="150"><template #default="{ row }">{{ row.lastPhoneCalled === 'first' ? 'Первый лид' : row.lastPhoneCalled || '—' }}</template></el-table-column>
             <el-table-column label="Цена лида" width="130" align="right"><template #default="{ row }">{{ Number(row.leadSalaryPrice || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
+            <el-table-column label="Холды" width="100" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" :aria-label="'Холды лида ' + row.phone" @click="openLeadHolds(row)">Открыть</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane label="Холды" name="holds">
@@ -56,11 +67,16 @@
             <el-table-column prop="broker" label="Брокер" min-width="180" />
             <el-table-column label="Статус" width="150"><template #default="{ row }"><el-tag :type="holdStatusType(row.residenceStatus)">{{ holdStatusLabel(row.residenceStatus) }}</el-tag></template></el-table-column>
             <el-table-column label="Сумма офера" width="160" align="right"><template #default="{ row }">{{ Number(row.price || 0).toLocaleString('ru-RU') }} ₽</template></el-table-column>
-            <el-table-column label="Телефон" min-width="170"><template #default="{ row }"><el-tag v-if="row.isAfterSync" size="small" type="warning">{{ row.phone }}</el-tag><template v-else>{{ row.phone }}</template></template></el-table-column>
-            <el-table-column label="Лид" min-width="170"><template #default="{ row }">{{ row.lead?.phone || 'Не найден' }} <el-tag v-if="row.isAfterSync" size="small" type="warning">MS</el-tag></template></el-table-column>
+            <el-table-column label="Лид" min-width="220">
+              <template #default="{ row }">
+                <el-tag v-if="row.isAfterSync" size="small" type="warning">
+                  {{ row.phone }}
+                </el-tag>
+                <span v-else>{{ row.lead?.phone || 'Не найден' }}</span>
+              </template>
+            </el-table-column>
             <el-table-column label="Дата лида" width="125"><template #default="{ row }">{{ row.lead?.date || '—' }}</template></el-table-column>
             <el-table-column label="Лидоруб" min-width="170"><template #default="{ row }">{{ row.lidorub?.name || row.lead?.lidorub?.name || 'Не найден' }}</template></el-table-column>
-            <el-table-column label="Ранг" width="130"><template #default="{ row }">{{ row.lidorub?.rankName || row.lead?.lidorub?.rankName || '—' }}</template></el-table-column>
             <el-table-column v-if="isAdmin" label="Действия" width="105" fixed="right"><template #default="{ row }"><div class="row-actions"><el-button circle size="small" aria-label="Редактировать холд" title="Редактировать" @click="openHoldEditor(row)"><el-icon><Edit /></el-icon></el-button><el-button circle size="small" type="danger" plain aria-label="Удалить холд" title="Удалить" @click="confirmDeleteHold(row)"><el-icon><Delete /></el-icon></el-button></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
@@ -87,7 +103,12 @@
                 <span v-else>—</span>
               </template>
             </el-table-column>
-            <el-table-column label="Изменён" width="100"><template #default="{ row }">{{ row.isEdited ? 'Да' : 'Нет' }}</template></el-table-column>
+            <el-table-column label="Изменён" width="100" align="center">
+              <template #default="{ row }">
+                <el-icon v-if="row.isEdited" class="edited-icon edited-icon--yes" role="img" aria-label="Изменён" title="Изменён"><Check /></el-icon>
+                <el-icon v-else class="edited-icon edited-icon--no" role="img" aria-label="Не изменён" title="Не изменён"><Close /></el-icon>
+              </template>
+            </el-table-column>
             <el-table-column v-if="isAdmin" label="Действие" width="92" fixed="right" align="center">
               <template #default="{ row }">
                 <el-button circle class="okk-edit-button" aria-label="Редактировать лид ОКК" title="Редактировать" @click="openOkkEditor(row)">
@@ -247,7 +268,7 @@
 <script>
 import dayjs from 'dayjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Edit } from '@element-plus/icons-vue'
+import { Check, Close, Delete, Edit } from '@element-plus/icons-vue'
 import CallRecordingsPlayer from '../components/CallRecordingsPlayer.vue'
 
 const holdStatusLabels = new Map([
@@ -260,7 +281,7 @@ const holdStatusLabels = new Map([
 ])
 
 export default {
-  components: { CallRecordingsPlayer, Delete, Edit },
+  components: { CallRecordingsPlayer, Check, Close, Delete, Edit },
   data() {
     const today = dayjs().format('YYYY-MM-DD')
     const user = this.$store.getters.getUserObject
@@ -469,12 +490,16 @@ export default {
 .transfers-filters :deep(.el-select) { width:210px; max-width:100%; }
 .transfers-filters :deep(.el-input__wrapper), .transfers-filters :deep(.el-select__wrapper), .transfers-filters :deep(.el-button) { min-height:38px; height:38px; border-radius:8px; }
 .transfers-table { width:100%; }
-.leads-with-details :deep(.el-table__body tr) { cursor:pointer; }
+.lead-date-time { display:flex; flex-direction:column; gap:2px; font-size:13px; line-height:1.25; }
+.lead-date-time small { font-size:12px; color:var(--el-text-color-secondary); }
 .lead-holds-heading { display:flex; flex-direction:column; gap:4px; margin-bottom:16px; }
 .lead-holds-heading strong { color:var(--el-text-color-primary); font-size:18px; }
 .lead-holds-heading span { color:var(--el-text-color-secondary); font-size:13px; }
 .recordings-phone { margin:0 0 14px; color:var(--el-text-color-secondary); }
 .okk-edit-button { width:36px; height:36px; font-size:16px; }
+.edited-icon { font-size:18px; vertical-align:middle; }
+.edited-icon--yes { color:var(--el-color-success); }
+.edited-icon--no { color:var(--el-color-danger); }
 .row-actions { display:flex; gap:6px; }
 .row-actions :deep(.el-button) { width:38px; height:38px; }
 .leads-tab-actions { display:flex; justify-content:flex-end; margin-bottom:12px; }

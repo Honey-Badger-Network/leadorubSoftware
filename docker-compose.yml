@@ -5,6 +5,8 @@ services:
     build: .
     working_dir: /app
     command: ["npm", "start"]
+    env_file:
+      - ./server/.env
     ports:
       - "3000:3000"
     restart: unless-stopped
