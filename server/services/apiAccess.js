@@ -4,6 +4,7 @@ const { findAccessSession } = require('./apiTokens')
 
 const botReadPaths = new Set([
     '/leads/get',
+    '/salary/get',
     '/transfers/leads',
     '/transfers/okk-leads'
 ])
